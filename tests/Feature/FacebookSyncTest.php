@@ -341,4 +341,87 @@ class FacebookSyncTest extends TestCase
         $this->assertFalse($product->is_active);
         $this->assertEquals('draft', Setting::get('fb_default_status'));
     }
+
+    public function test_switching_to_all_posts_imports_previously_skipped_posts(): void
+    {
+        $category = Category::first();
+
+        FacebookSyncLog::create([
+            'fb_post_id' => '316458661552447_FLOWER002',
+            'status' => 'skipped',
+            'fb_permalink' => 'https://www.facebook.com/316458661552447/posts/FLOWER002',
+            'caption_excerpt' => 'এটা কোন গাছের ফুল',
+            'reason' => 'Non-product post skipped.',
+            'posted_at' => now(),
+        ]);
+
+        Http::fake([
+            'https://graph.facebook.com/v21.0/316458661552447/published_posts*' => Http::response([
+                'data' => [
+                    [
+                        'id' => '316458661552447_FLOWER002',
+                        'message' => 'এটা কোন গাছের ফুল',
+                        'created_time' => '2026-11-15T09:28:59+0000',
+                        'permalink_url' => 'https://www.facebook.com/316458661552447/posts/FLOWER002',
+                        'attachments' => [
+                            'data' => [
+                                [
+                                    'media_type' => 'photo',
+                                    'target' => ['id' => 'PHOTO_FLOWER'],
+                                    'media' => ['image' => ['src' => 'https://cdn.example.com/flower.jpg']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://graph.facebook.com/v21.0/PHOTO_FLOWER*' => Http::response([
+                'images' => [
+                    ['width' => 1080, 'height' => 1080, 'source' => 'https://cdn.example.com/hq_flower.jpg'],
+                ],
+            ], 200),
+        ]);
+
+        $mockAi = Mockery::mock(ProductAiImportService::class);
+        $mockAi->shouldReceive('callGeminiJson')->once()->andReturn([
+            'is_product' => false,
+            'skip_reason' => 'Flower post.',
+            'title' => 'Moutoshi Floral Canvas Edition',
+            'category_id' => $category->id,
+            'category_name' => $category->name,
+            'price' => 850,
+            'compare_at_price' => 1190,
+            'variants' => 'White',
+            'short_description' => 'Floral edition.',
+            'description' => 'Floral edition description.',
+        ]);
+        $mockAi->shouldReceive('downloadHighQualityImages')->once()->andReturn([
+            [
+                'path' => 'products/fb_flower_1.jpg',
+                'url' => '/storage/products/fb_flower_1.jpg',
+                'width' => 1080,
+                'height' => 1080,
+                'mime' => 'image/jpeg',
+                'bytes' => 120000,
+            ],
+        ]);
+        $this->app->instance(ProductAiImportService::class, $mockAi);
+
+        Setting::set('fb_filter_mode', 'all_posts');
+        Setting::set('fb_default_status', 'draft');
+
+        $fbService = app(FacebookPageSyncService::class);
+        $result = $fbService->syncRecentPosts(5);
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals(1, $result['imported']);
+        $this->assertDatabaseHas('products', [
+            'fb_post_id' => '316458661552447_FLOWER002',
+            'is_active' => 0,
+        ]);
+        $this->assertDatabaseHas('facebook_sync_logs', [
+            'fb_post_id' => '316458661552447_FLOWER002',
+            'status' => 'imported',
+        ]);
+    }
 }

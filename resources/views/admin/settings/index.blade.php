@@ -434,13 +434,15 @@
                             <div class="divide-y divide-neutral-100 max-h-52 overflow-y-auto text-[11px]">
                                 @foreach($fbSyncLogs as $log)
                                     <div class="px-3.5 py-2 flex items-center justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <span class="inline-block px-1.5 py-0.2 rounded-xs font-bold uppercase text-[9px] mr-1.5
-                                                {{ $log->status === 'imported' ? 'bg-green-100 text-green-800' : ($log->status === 'skipped' ? 'bg-neutral-200 text-neutral-700' : 'bg-red-100 text-red-800') }}">
-                                                {{ $log->status }}
-                                            </span>
-                                            <span class="font-medium text-neutral-800 truncate">{{ $log->caption_excerpt ?: $log->fb_post_id }}</span>
-                                            <span class="block text-[10px] text-neutral-500">{{ $log->reason }}</span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-1.5 min-w-0">
+                                                <span class="shrink-0 inline-block px-1.5 py-0.2 rounded-xs font-bold uppercase text-[9px]
+                                                    {{ $log->status === 'imported' ? 'bg-green-100 text-green-800' : ($log->status === 'skipped' ? 'bg-neutral-200 text-neutral-700' : 'bg-red-100 text-red-800') }}">
+                                                    {{ $log->status }}
+                                                </span>
+                                                <span class="font-medium text-neutral-800 truncate block">{{ $log->caption_excerpt ?: $log->fb_post_id }}</span>
+                                            </div>
+                                            <span class="block text-[10px] text-neutral-500 truncate">{{ $log->reason }}</span>
                                         </div>
                                         @if($log->product)
                                             <a href="{{ route('admin.products.edit', $log->product->id) }}" class="text-blue-700 hover:underline font-bold shrink-0">Edit Product</a>

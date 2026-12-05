@@ -273,16 +273,32 @@ class FacebookPageSyncService
             ];
         }
 
-        $existingLog = FacebookSyncLog::where('fb_post_id', $postId)
-            ->whereIn('status', ['imported', 'skipped'])
+        $importedLog = FacebookSyncLog::where('fb_post_id', $postId)
+            ->where('status', 'imported')
             ->first();
-        if ($existingLog && !$ignoreFilter) {
+        if ($importedLog) {
             return [
                 'status' => 'already_synced',
                 'fb_post_id' => $postId,
                 'title' => Str::limit($caption, 50),
-                'message' => "Already processed ({$existingLog->status}).",
+                'message' => 'Already processed (imported).',
             ];
+        }
+
+        // Only skip previously skipped posts when AI product filter is still active;
+        // switching to "all_posts" allows previously skipped photo posts to be imported.
+        if (($config['filter_mode'] ?? 'product_only') === 'product_only' && !$ignoreFilter) {
+            $skippedLog = FacebookSyncLog::where('fb_post_id', $postId)
+                ->where('status', 'skipped')
+                ->first();
+            if ($skippedLog) {
+                return [
+                    'status' => 'already_synced',
+                    'fb_post_id' => $postId,
+                    'title' => Str::limit($caption, 50),
+                    'message' => 'Already processed (skipped).',
+                ];
+            }
         }
 
         // Gather high-resolution image candidates from Facebook post

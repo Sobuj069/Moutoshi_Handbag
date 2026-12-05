@@ -279,6 +279,112 @@
                 </form>
             </div>
 
+            <!-- Customer Fraud & Courier Risk Checker Box -->
+            <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs p-6 space-y-3.5 text-xs"
+                 x-data="{
+                     report: {{ json_encode($fraudReport) }},
+                     checking: false,
+                     recheckFraud() {
+                         this.checking = true;
+                         fetch('{{ route("admin.orders.fraud-check") }}', {
+                             method: 'POST',
+                             headers: {
+                                 'Content-Type': 'application/json',
+                                 'Accept': 'application/json',
+                                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                             },
+                             body: JSON.stringify({
+                                 phone: '{{ $order->customer_phone }}',
+                                 fresh: true
+                             })
+                         })
+                         .then(r => r.json())
+                         .then(data => {
+                             this.checking = false;
+                             this.report = data;
+                         })
+                         .catch(() => {
+                             this.checking = false;
+                         });
+                     }
+                 }">
+                <div class="flex items-center justify-between pb-3 border-b border-neutral-200">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm">🛡️</span>
+                        <h3 class="font-bold uppercase tracking-wider text-neutral-900 font-sans">
+                            FRAUD CHECKER
+                        </h3>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-xs border"
+                          :class="report.risk_badge_class"
+                          x-text="report.risk_label"></span>
+                </div>
+
+                <p class="text-[11px] text-neutral-600 leading-relaxed" x-text="report.message"></p>
+
+                <!-- Store History Stats -->
+                <template x-if="report.local">
+                    <div class="grid grid-cols-3 gap-2 text-center bg-neutral-50 p-2.5 border border-neutral-200 rounded-xs">
+                        <div>
+                            <span class="block text-[9px] font-bold uppercase text-neutral-400">Store Orders</span>
+                            <span class="font-extrabold text-sm text-neutral-900" x-text="report.local.total_orders"></span>
+                        </div>
+                        <div>
+                            <span class="block text-[9px] font-bold uppercase text-neutral-400">Delivered</span>
+                            <span class="font-extrabold text-sm text-green-700" x-text="report.local.delivered"></span>
+                        </div>
+                        <div>
+                            <span class="block text-[9px] font-bold uppercase text-neutral-400">Cancel/Return</span>
+                            <span class="font-extrabold text-sm text-red-600" x-text="report.local.cancelled_or_returned"></span>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Cross-Courier Breakdown (BD Courier API) -->
+                <template x-if="report.courier_api && report.courier_api.success && report.courier_api.couriers && report.courier_api.couriers.length > 0">
+                    <div class="space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between text-[10px] font-bold uppercase text-neutral-500">
+                            <span>BD Courier History</span>
+                            <span x-show="report.courier_api.success_ratio !== null" class="text-neutral-900" x-text="report.courier_api.success_ratio + '% Success'"></span>
+                        </div>
+                        <div class="space-y-1 max-h-36 overflow-y-auto">
+                            <template x-for="c in report.courier_api.couriers" :key="c.name">
+                                <div class="flex items-center justify-between px-2.5 py-1.5 bg-neutral-50 border border-neutral-200 rounded-xs text-[11px]">
+                                    <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                    <span class="font-mono text-neutral-600">
+                                        <span class="text-green-700 font-bold" x-text="c.delivered + '✓'"></span> /
+                                        <span class="text-red-600 font-bold" x-text="c.cancelled + '✕'"></span>
+                                        (<span x-text="c.ratio + '%'"></span>)
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="!report.courier_api || !report.courier_api.configured">
+                    <p class="text-[10px] text-neutral-400">
+                        Checking Moutoshi store history. Add a BD Courier API key in
+                        <a href="{{ route('admin.settings.index') }}#fraud-section" class="underline text-neutral-600 hover:text-black">Settings</a>
+                        for cross-courier (Steadfast/Pathao/RedX) stats.
+                    </p>
+                </template>
+
+                <!-- Warning Flags -->
+                <template x-if="report.flags && report.flags.length > 0">
+                    <ul class="space-y-1 bg-amber-50 border border-amber-200 p-2.5 rounded-xs text-[11px] text-amber-900 list-disc list-inside">
+                        <template x-for="(flag, fIdx) in report.flags" :key="fIdx">
+                            <li x-text="flag"></li>
+                        </template>
+                    </ul>
+                </template>
+
+                <button type="button" @click="recheckFraud()" :disabled="checking"
+                        class="w-full py-2 border border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 font-bold uppercase tracking-wider rounded-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                    <span x-text="checking ? 'Checking...' : '🔄 Re-check Fraud Score'"></span>
+                </button>
+            </div>
+
             <!-- Pathao Courier Dispatch / Tracking Box -->
             <div class="bg-white border-2 {{ $order->isDispatchedToCourier() ? 'border-green-300' : 'border-red-200' }} rounded-xs shadow-2xs p-6 space-y-4 text-xs">
                 <div class="flex items-center justify-between pb-3 border-b border-neutral-200">

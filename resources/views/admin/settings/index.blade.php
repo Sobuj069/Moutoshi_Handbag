@@ -477,6 +477,52 @@
                 </div>
             </div>
 
+            <!-- 9. BD Courier Fraud Checker API -->
+            <div id="fraud-section" class="bg-amber-50/40 border border-amber-200 p-6 rounded-xs">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-amber-200/80 mb-4 gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
+                            <span>🛡️</span>
+                            9. BD COURIER FRAUD CHECKER (ফ্রড চেকার এপিআই)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-0.5">
+                            Built-in store order history runs automatically. Optionally connect a BD Courier API key (`bdcourier.com`) for Pathao, Steadfast &amp; RedX cross-courier risk reports.
+                        </p>
+                    </div>
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ !empty($settings['bdcourier_api_key']) ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-neutral-100 text-neutral-700 border border-neutral-200' }}">
+                        {{ !empty($settings['bdcourier_api_key']) ? '✓ API Connected' : 'Local Mode Active' }}
+                    </span>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                            BD Courier Bearer API Key (Optional)
+                        </label>
+                        <div class="relative">
+                            <input type="password" name="bdcourier_api_key" id="bdcourier_api_key_input" value="{{ $settings['bdcourier_api_key'] ?? '' }}"
+                                   autocomplete="new-password"
+                                   placeholder="Paste your bdcourier.com API key here..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('bdcourier_api_key_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-200/80">
+                        <input type="text" id="fraud_test_phone_input" value="01712345678" placeholder="Test phone: 01XXXXXXXXX"
+                               class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs font-mono w-44">
+                        <button type="button" id="btnTestFraudChecker"
+                                class="px-4 py-2 bg-neutral-800 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                            🛡️ Test Fraud Checker
+                        </button>
+                        <span id="testFraudStatus" class="text-xs font-medium text-neutral-600"></span>
+                    </div>
+
+                    <div id="testFraudResult" class="hidden p-3 text-xs rounded-xs border"></div>
+                </div>
+            </div>
+
             <div class="pt-6 border-t border-neutral-200">
                 <button type="submit" class="px-8 py-3.5 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs shadow-sm">
                     Save Store Settings
@@ -788,6 +834,45 @@
             .catch(err => {
                 btn.disabled = false;
                 statusEl.innerText = '✕ Error';
+            });
+        });
+
+        // Test Fraud Checker API
+        document.getElementById('btnTestFraudChecker')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('testFraudStatus');
+            const resultEl = document.getElementById('testFraudResult');
+            btn.disabled = true;
+            statusEl.innerText = 'Running fraud check...';
+            resultEl.classList.add('hidden');
+
+            fetch('{{ route("admin.settings.test-fraud-checker") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    bdcourier_api_key: document.getElementById('bdcourier_api_key_input').value,
+                    phone: document.getElementById('fraud_test_phone_input').value,
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? ('✓ ' + data.risk_label) : '✕ Failed';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800');
+                const extMsg = data.courier_api?.message ? `<br><span class="text-[11px]">API: ${data.courier_api.message}</span>` : '';
+                resultEl.innerHTML = `<strong>${data.phone}: ${data.risk_label}</strong> — ${data.message}${extMsg}`;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
             });
         });
     </script>

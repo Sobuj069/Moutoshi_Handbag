@@ -114,6 +114,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Web Orders & Courier Dispatch
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::post('/orders/fraud-check', [AdminOrderController::class, 'fraudCheck'])->name('orders.fraud-check');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/items', [AdminOrderController::class, 'updateItems'])->name('orders.update-items');
@@ -132,6 +133,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/test-gemini', [AdminSettingController::class, 'testGemini'])->name('settings.test-gemini');
     Route::post('/settings/test-facebook', [AdminSettingController::class, 'testFacebook'])->name('settings.test-facebook');
     Route::post('/settings/exchange-facebook-token', [AdminSettingController::class, 'exchangeFacebookToken'])->name('settings.exchange-facebook-token');
+    Route::post('/settings/test-fraud-checker', [AdminSettingController::class, 'testFraudChecker'])->name('settings.test-fraud-checker');
 });
 
 /*

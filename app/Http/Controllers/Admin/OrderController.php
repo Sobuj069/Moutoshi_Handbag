@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,12 +44,13 @@ class OrderController extends Controller
         return view('admin.orders.index', compact('orders'));
     }
 
-    public function show(Order $order, PathaoService $pathaoService)
+    public function show(Order $order, PathaoService $pathaoService, FraudCheckerService $fraudChecker)
     {
         $order->load(['items.product']);
         $pathaoConfigured = $pathaoService->isConfigured();
         $pathaoStores = $pathaoConfigured ? $pathaoService->getStores() : [];
         $pathaoCities = $pathaoConfigured ? $pathaoService->getCities() : [];
+        $fraudReport = $fraudChecker->check((string) $order->customer_phone);
         $catalogProducts = Product::orderBy('title')
             ->get(['id', 'title', 'price', 'primary_image'])
             ->map(fn ($p) => [
@@ -58,7 +60,22 @@ class OrderController extends Controller
                 'image_url' => $p->primary_image_url,
             ]);
 
-        return view('admin.orders.show', compact('order', 'pathaoConfigured', 'pathaoStores', 'pathaoCities', 'catalogProducts'));
+        return view('admin.orders.show', compact('order', 'pathaoConfigured', 'pathaoStores', 'pathaoCities', 'catalogProducts', 'fraudReport'));
+    }
+
+    public function fraudCheck(Request $request, FraudCheckerService $fraudChecker)
+    {
+        $request->validate([
+            'phone' => 'required|string|max:30',
+            'fresh' => 'nullable|boolean',
+        ]);
+
+        $report = $fraudChecker->check(
+            (string) $request->input('phone'),
+            $request->boolean('fresh', true)
+        );
+
+        return response()->json($report);
     }
 
     public function updateStatus(Request $request, Order $order)

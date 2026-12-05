@@ -5,6 +5,61 @@
 
 @section('content')
 
+    <div x-data="{
+        quickPhone: '',
+        checkingFraud: false,
+        fraudModalOpen: false,
+        fraudReport: null,
+        fraudError: '',
+
+        runFraudCheck(phone) {
+            const targetPhone = (phone || this.quickPhone || '').trim();
+            if (!targetPhone) return;
+            this.checkingFraud = true;
+            this.fraudError = '';
+            this.fraudReport = null;
+            this.fraudModalOpen = true;
+
+            fetch('{{ route("admin.orders.fraud-check") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ phone: targetPhone, fresh: true })
+            })
+            .then(r => r.json())
+            .then(data => {
+                this.checkingFraud = false;
+                this.fraudReport = data;
+            })
+            .catch(err => {
+                this.checkingFraud = false;
+                this.fraudError = 'Failed to check fraud status: ' + err.message;
+            });
+        }
+    }">
+
+    <!-- Quick Standalone Phone Fraud Checker Bar -->
+    <div class="mb-4 bg-white border border-neutral-200 rounded-xs shadow-2xs p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs">
+            <span class="text-base">🛡️</span>
+            <div>
+                <span class="font-bold uppercase tracking-wider text-neutral-900 block">Quick Customer Fraud Checker</span>
+                <span class="text-[11px] text-neutral-500">Check delivery &amp; cancellation ratio by phone number before confirming COD orders.</span>
+            </div>
+        </div>
+        <form @submit.prevent="runFraudCheck()" class="flex items-center gap-2 w-full sm:w-auto">
+            <input type="text" x-model="quickPhone" placeholder="Enter 01XXXXXXXXX..."
+                   class="flex-1 sm:w-52 text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black font-mono">
+            <button type="submit" :disabled="checkingFraud || !quickPhone"
+                    class="px-4 py-2 bg-[#1c1c1c] hover:bg-black disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider rounded-xs transition shrink-0 cursor-pointer">
+                Check Risk
+            </button>
+        </form>
+    </div>
+
     <!-- Filters & Search Bar -->
     <div class="mb-5 space-y-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -175,6 +230,12 @@
                                                 <span>View Order Details</span>
                                             </a>
 
+                                            <button type="button" @click="open = false; runFraudCheck('{{ $order->customer_phone }}')"
+                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-amber-800 hover:bg-amber-50 font-bold transition cursor-pointer">
+                                                <span class="w-4 text-center">🛡️</span>
+                                                <span>Fraud Check</span>
+                                            </button>
+
                                             <a href="{{ route('admin.orders.show', $order->id) }}" 
                                                class="flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-bold transition">
                                                 <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
@@ -221,6 +282,91 @@
         <div class="p-6 border-t border-neutral-200">
             {{ $orders->links() }}
         </div>
+    </div>
+
+    <!-- Fraud Check Modal -->
+    <div x-show="fraudModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-black/60 backdrop-blur-xs" @click="fraudModalOpen = false"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative w-full max-w-md bg-white border border-neutral-300 rounded-xs shadow-2xl overflow-hidden text-xs">
+                <div class="bg-[#1c1c1c] text-white px-5 py-3.5 flex items-center justify-between">
+                    <span class="font-bold uppercase tracking-wider">🛡️ Customer Fraud &amp; Risk Report</span>
+                    <button type="button" @click="fraudModalOpen = false" class="text-neutral-300 hover:text-white text-base font-bold cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <div x-show="checkingFraud" class="py-6 text-center text-neutral-600 font-medium animate-pulse">
+                        Checking customer order history &amp; courier records...
+                    </div>
+
+                    <div x-show="fraudError" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xs" x-text="fraudError"></div>
+
+                    <template x-if="!checkingFraud && fraudReport">
+                        <div class="space-y-3.5">
+                            <div class="flex items-center justify-between">
+                                <span class="font-mono font-bold text-sm text-neutral-900" x-text="fraudReport.phone"></span>
+                                <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs border"
+                                      :class="fraudReport.risk_badge_class"
+                                      x-text="fraudReport.risk_label"></span>
+                            </div>
+
+                            <p class="text-neutral-600" x-text="fraudReport.message"></p>
+
+                            <template x-if="fraudReport.local">
+                                <div class="grid grid-cols-3 gap-2 text-center bg-neutral-50 p-3 border border-neutral-200 rounded-xs">
+                                    <div>
+                                        <span class="block text-[9px] font-bold uppercase text-neutral-400">Store Orders</span>
+                                        <span class="font-extrabold text-sm text-neutral-900" x-text="fraudReport.local.total_orders"></span>
+                                    </div>
+                                    <div>
+                                        <span class="block text-[9px] font-bold uppercase text-neutral-400">Delivered</span>
+                                        <span class="font-extrabold text-sm text-green-700" x-text="fraudReport.local.delivered"></span>
+                                    </div>
+                                    <div>
+                                        <span class="block text-[9px] font-bold uppercase text-neutral-400">Cancel/Return</span>
+                                        <span class="font-extrabold text-sm text-red-600" x-text="fraudReport.local.cancelled_or_returned"></span>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="fraudReport.courier_api && fraudReport.courier_api.success && fraudReport.courier_api.couriers && fraudReport.courier_api.couriers.length > 0">
+                                <div class="space-y-1.5">
+                                    <span class="block text-[10px] font-bold uppercase text-neutral-500">Cross-Courier Stats (BD Courier)</span>
+                                    <div class="space-y-1 max-h-40 overflow-y-auto">
+                                        <template x-for="c in fraudReport.courier_api.couriers" :key="c.name">
+                                            <div class="flex items-center justify-between px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-xs">
+                                                <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                                <span class="font-mono">
+                                                    <span class="text-green-700 font-bold" x-text="c.delivered + '✓'"></span> /
+                                                    <span class="text-red-600 font-bold" x-text="c.cancelled + '✕'"></span>
+                                                    (<span x-text="c.ratio + '%'"></span>)
+                                                </span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="fraudReport.flags && fraudReport.flags.length > 0">
+                                <ul class="space-y-1 bg-amber-50 border border-amber-200 p-3 rounded-xs text-[11px] text-amber-900 list-disc list-inside">
+                                    <template x-for="(flag, i) in fraudReport.flags" :key="i">
+                                        <li x-text="flag"></li>
+                                    </template>
+                                </ul>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="bg-neutral-50 px-5 py-3 border-t border-neutral-200 flex justify-end">
+                    <button type="button" @click="fraudModalOpen = false" class="px-4 py-2 bg-[#1c1c1c] text-white font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     </div>
 
 @endsection

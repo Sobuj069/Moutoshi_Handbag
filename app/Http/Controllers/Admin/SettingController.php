@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FacebookSyncLog;
 use App\Models\Setting;
 use App\Services\FacebookPageSyncService;
+use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
 use App\Services\ProductAiImportService;
 use Illuminate\Http\Request;
@@ -53,6 +54,8 @@ class SettingController extends Controller
             'fb_webhook_verify_token',
             'fb_filter_mode',
             'fb_default_status',
+            // Fraud Checker Settings
+            'bdcourier_api_key',
         ];
 
         foreach ($keys as $key) {
@@ -162,6 +165,21 @@ class SettingController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    public function testFraudChecker(Request $request, FraudCheckerService $fraudChecker)
+    {
+        $apiKey = trim((string) $request->input('bdcourier_api_key', Setting::get('bdcourier_api_key', '')));
+        $phone = trim((string) $request->input('phone', '01712345678'));
+
+        $report = $fraudChecker->check($phone, true, $apiKey);
+
+        if ($apiKey !== '' && ($report['courier_api']['success'] ?? false)) {
+            Setting::set('bdcourier_api_key', $apiKey);
+            $report['api_saved'] = true;
+        }
+
+        return response()->json($report);
     }
 
     public function syncStorage(Request $request)

@@ -101,7 +101,8 @@ class OrderController extends Controller
                     'customer_phone' => $order->customer_phone,
                     'sent' => $sendResult['sent'],
                     'status_message' => $sendResult['message'],
-                    'wa_url' => $payload['wa_url'],
+                    'invoice_image_url' => $payload['invoice_image_url'],
+                    'wa_url' => $payload['wa_chat_url'],
                 ];
             }
 

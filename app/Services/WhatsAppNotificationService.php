@@ -8,6 +8,12 @@ use Illuminate\Support\Facades\Http;
 
 class WhatsAppNotificationService
 {
+    public function __construct(
+        protected ?InvoiceImageService $invoiceImageService = null
+    ) {
+        $this->invoiceImageService ??= app(InvoiceImageService::class);
+    }
+
     /**
      * Normalize Bangladeshi mobile numbers into international WhatsApp digits (8801XXXXXXXXX).
      */
@@ -93,7 +99,28 @@ class WhatsAppNotificationService
     }
 
     /**
-     * Build a 1-click wa.me link with an invoice message (or custom edited text).
+     * Build a clean direct WhatsApp chat URL (no prefilled text wall — ready to paste/send the Invoice image).
+     */
+    public function buildDirectChatUrl(Order $order): ?string
+    {
+        $phone = $this->normalizePhone((string) $order->customer_phone);
+        if ($phone === '') {
+            return null;
+        }
+
+        return 'https://wa.me/'.$phone;
+    }
+
+    /**
+     * Build a signed public PNG invoice URL for this order.
+     */
+    public function invoiceImageUrl(Order $order): string
+    {
+        return $this->invoiceImageService->publicImageUrl($order);
+    }
+
+    /**
+     * Build a 1-click wa.me link (defaults to clean chat URL with no text wall).
      */
     public function buildWaMeLink(Order $order, ?string $customMessage = null): ?string
     {
@@ -102,15 +129,15 @@ class WhatsAppNotificationService
             return null;
         }
 
-        $message = $customMessage !== null && trim($customMessage) !== ''
-            ? $customMessage
-            : $this->buildOrderMessage($order);
+        if ($customMessage !== null && trim($customMessage) !== '') {
+            return 'https://wa.me/'.$phone.'?text='.rawurlencode($customMessage);
+        }
 
-        return 'https://wa.me/'.$phone.'?text='.rawurlencode($message);
+        return 'https://wa.me/'.$phone;
     }
 
     /**
-     * Build a normalized payload for bulk WhatsApp invoice sending in Admin Orders.
+     * Build a normalized payload for bulk visual Invoice PNG WhatsApp sending in Admin Orders.
      *
      * @return array<string, mixed>
      */
@@ -118,10 +145,8 @@ class WhatsAppNotificationService
     {
         $order->loadMissing('items');
 
-        $message = $customMessage !== null && trim($customMessage) !== ''
-            ? $customMessage
-            : $this->buildOrderMessage($order);
         $waPhone = $this->normalizePhone((string) $order->customer_phone);
+        $invoiceImageUrl = $this->invoiceImageUrl($order);
 
         return [
             'id' => $order->id,
@@ -132,8 +157,11 @@ class WhatsAppNotificationService
             'total_formatted' => '৳'.number_format((float) $order->total, 0),
             'order_status' => ucfirst((string) $order->order_status),
             'items_count' => $order->items->sum('quantity'),
-            'message' => $message,
-            'wa_url' => $waPhone !== '' ? 'https://wa.me/'.$waPhone.'?text='.rawurlencode($message) : null,
+            'invoice_image_url' => $invoiceImageUrl,
+            'invoice_download_url' => $invoiceImageUrl.'?download=1',
+            'invoice_html_url' => route('admin.orders.invoice', $order->id),
+            'wa_chat_url' => $waPhone !== '' ? 'https://wa.me/'.$waPhone : null,
+            'wa_url' => $waPhone !== '' ? 'https://wa.me/'.$waPhone : null,
         ];
     }
 
@@ -162,7 +190,7 @@ class WhatsAppNotificationService
     }
 
     /**
-     * Automatically send a WhatsApp order invoice to the customer's phone number.
+     * Automatically send the visual Invoice PNG directly to the customer's WhatsApp (no text wall).
      *
      * @param  array<string, mixed>  $overrides
      * @return array{sent: bool, message: string}
@@ -181,14 +209,14 @@ class WhatsAppNotificationService
             return ['sent' => false, 'message' => 'Invalid customer phone number for WhatsApp.'];
         }
 
-        $message = $customMessage !== null && trim($customMessage) !== ''
-            ? $customMessage
-            : $this->buildOrderMessage($order);
+        $invoiceImageUrl = $this->invoiceImageUrl($order);
 
-        return $this->dispatch($phone, $message, [
+        return $this->dispatch($phone, $customMessage ?? '', [
             'order_number' => $order->order_number,
             'customer_name' => $order->customer_name,
             'total' => (float) $order->total,
+            'invoice_image_url' => $invoiceImageUrl,
+            'filename' => "Invoice-{$order->order_number}.png",
         ], $overrides);
     }
 
@@ -251,6 +279,7 @@ class WhatsAppNotificationService
                 $accessToken = trim((string) ($overrides['whatsapp_access_token'] ?? Setting::get('whatsapp_access_token', '')));
                 $templateName = trim((string) ($overrides['whatsapp_template_name'] ?? Setting::get('whatsapp_template_name', '')));
                 $templateLang = trim((string) ($overrides['whatsapp_template_lang'] ?? Setting::get('whatsapp_template_lang', 'en_US'))) ?: 'en_US';
+                $invoiceImageUrl = trim((string) ($meta['invoice_image_url'] ?? ''));
 
                 $payload = [
                     'messaging_product' => 'whatsapp',
@@ -264,14 +293,33 @@ class WhatsAppNotificationService
                         'language' => ['code' => $templateLang],
                     ];
                     if ($templateName !== 'hello_world') {
-                        $payload['template']['components'] = [[
+                        $components = [];
+                        if ($invoiceImageUrl !== '') {
+                            $components[] = [
+                                'type' => 'header',
+                                'parameters' => [[
+                                    'type' => 'image',
+                                    'image' => ['link' => $invoiceImageUrl],
+                                ]],
+                            ];
+                        }
+                        $components[] = [
                             'type' => 'body',
                             'parameters' => [
                                 ['type' => 'text', 'text' => (string) ($meta['customer_name'] ?? 'Customer')],
                                 ['type' => 'text', 'text' => (string) ($meta['order_number'] ?? 'MH-ORDER')],
                                 ['type' => 'text', 'text' => '৳'.number_format((float) ($meta['total'] ?? 0), 0)],
                             ],
-                        ]];
+                        ];
+                        $payload['template']['components'] = $components;
+                    }
+                } elseif ($invoiceImageUrl !== '') {
+                    $payload['type'] = 'image';
+                    $payload['image'] = [
+                        'link' => $invoiceImageUrl,
+                    ];
+                    if (trim($message) !== '') {
+                        $payload['image']['caption'] = trim($message);
                     }
                 } else {
                     $payload['type'] = 'text';
@@ -285,7 +333,7 @@ class WhatsAppNotificationService
                     ->post("https://graph.facebook.com/v21.0/{$phoneNumberId}/messages", $payload);
 
                 if ($response->successful()) {
-                    return ['sent' => true, 'message' => "WhatsApp message sent via Meta Cloud API to +{$phoneBd}."];
+                    return ['sent' => true, 'message' => "WhatsApp Invoice image sent via Meta Cloud API to +{$phoneBd}."];
                 }
 
                 $errMsg = $response->json('error.message') ?? $response->body();
@@ -296,15 +344,25 @@ class WhatsAppNotificationService
             if ($provider === 'ultramsg') {
                 $instanceId = trim((string) ($overrides['whatsapp_instance_id'] ?? Setting::get('whatsapp_instance_id', '')));
                 $token = trim((string) ($overrides['whatsapp_token'] ?? Setting::get('whatsapp_token', '')));
+                $invoiceImageUrl = trim((string) ($meta['invoice_image_url'] ?? ''));
 
-                $response = $http->asForm()->post("https://api.ultramsg.com/{$instanceId}/messages/chat", [
-                    'token' => $token,
-                    'to' => $phoneBd,
-                    'body' => $message,
-                ]);
+                if ($invoiceImageUrl !== '') {
+                    $response = $http->asForm()->post("https://api.ultramsg.com/{$instanceId}/messages/image", [
+                        'token' => $token,
+                        'to' => $phoneBd,
+                        'image' => $invoiceImageUrl,
+                        'caption' => trim($message),
+                    ]);
+                } else {
+                    $response = $http->asForm()->post("https://api.ultramsg.com/{$instanceId}/messages/chat", [
+                        'token' => $token,
+                        'to' => $phoneBd,
+                        'body' => $message,
+                    ]);
+                }
 
                 if ($response->successful() && ! $response->json('error')) {
-                    return ['sent' => true, 'message' => "WhatsApp message sent via UltraMsg to +{$phoneBd}."];
+                    return ['sent' => true, 'message' => "WhatsApp Invoice image sent via UltraMsg to +{$phoneBd}."];
                 }
 
                 $errMsg = is_string($response->json('error')) ? $response->json('error') : $response->body();
@@ -315,11 +373,15 @@ class WhatsAppNotificationService
             if ($provider === 'webhook') {
                 $webhookUrl = trim((string) ($overrides['whatsapp_webhook_url'] ?? Setting::get('whatsapp_webhook_url', '')));
                 $webhookToken = trim((string) ($overrides['whatsapp_webhook_token'] ?? Setting::get('whatsapp_webhook_token', '')));
+                $invoiceImageUrl = trim((string) ($meta['invoice_image_url'] ?? ''));
 
                 $req = $webhookToken !== '' ? $http->withToken($webhookToken) : $http;
                 $response = $req->post($webhookUrl, [
+                    'type' => $invoiceImageUrl !== '' ? 'image' : 'text',
                     'phone' => $phoneBd,
                     'phone_bd' => '+'.$phoneBd,
+                    'invoice_image_url' => $invoiceImageUrl !== '' ? $invoiceImageUrl : null,
+                    'filename' => $meta['filename'] ?? null,
                     'message' => $message,
                     'order_number' => $meta['order_number'] ?? null,
                     'customer_name' => $meta['customer_name'] ?? null,
@@ -327,7 +389,7 @@ class WhatsAppNotificationService
                 ]);
 
                 if ($response->successful()) {
-                    return ['sent' => true, 'message' => "WhatsApp message sent via Custom Gateway to +{$phoneBd}."];
+                    return ['sent' => true, 'message' => "WhatsApp Invoice image sent via Custom Gateway to +{$phoneBd}."];
                 }
 
                 return ['sent' => false, 'message' => "WhatsApp Webhook HTTP {$response->status()}: ".substr($response->body(), 0, 200)];

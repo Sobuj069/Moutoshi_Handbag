@@ -132,7 +132,7 @@
                 <span x-text="selectedIds.length"></span> Selected
             </span>
             <span class="text-emerald-100 font-medium">
-                Ready to send Official WhatsApp Invoice messages to selected customers.
+                Ready to send Visual Invoice Images (PNG) directly to selected customers on WhatsApp.
             </span>
             <button type="button" @click="clearSelection()"
                     class="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer">
@@ -142,14 +142,14 @@
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" @click="openBulkWhatsAppModal()"
                     class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
-                <span>💬</span>
-                <span>Bulk WhatsApp Invoice (<span x-text="selectedIds.length"></span>)</span>
+                <span>🖼️</span>
+                <span>Bulk WhatsApp Invoice Image (<span x-text="selectedIds.length"></span>)</span>
             </button>
             @if($whatsAppApiConfigured)
                 <button type="button" @click="openBulkWhatsAppModal(true)"
                         class="px-4 py-2 bg-white hover:bg-neutral-100 text-neutral-900 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
                     <span>⚡</span>
-                    <span>Auto-Send via API</span>
+                    <span>Auto-Send Image via API</span>
                 </button>
             @endif
         </div>
@@ -256,14 +256,14 @@
 
                                             <button type="button" @click="open = false; openSingleWhatsApp({{ $order->id }})"
                                                     class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 font-bold transition cursor-pointer">
-                                                <span class="w-4 text-center">💬</span>
-                                                <span>WhatsApp Invoice</span>
+                                                <span class="w-4 text-center">🖼️</span>
+                                                <span>WhatsApp Invoice Image</span>
                                             </button>
 
-                                            <button type="button" @click="open = false; copySingleInvoice({{ $order->id }})"
+                                            <button type="button" @click="open = false; copyAndOpenSingleImage({{ $order->id }})"
                                                     class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-neutral-700 hover:bg-neutral-100 font-semibold transition cursor-pointer">
-                                                <span class="w-4 text-center">📋</span>
-                                                <span>Copy Invoice Text</span>
+                                                <span class="w-4 text-center">💬</span>
+                                                <span>Quick Copy Image &amp; WA</span>
                                             </button>
 
                                             <button type="button" @click="open = false; runFraudCheck('{{ $order->customer_phone }}')"
@@ -403,18 +403,18 @@
         </div>
     </div>
 
-    <!-- Bulk WhatsApp Invoice Sender Modal -->
+    <!-- Bulk WhatsApp Visual Invoice Image Sender Modal -->
     <div x-show="waModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-black/65 backdrop-blur-xs" @click="waModalOpen = false"></div>
         <div class="flex min-h-full items-center justify-center p-3 sm:p-5">
-            <div class="relative w-full max-w-3xl bg-white border border-neutral-300 rounded-xs shadow-2xl overflow-hidden text-xs">
+            <div class="relative w-full max-w-4xl bg-white border border-neutral-300 rounded-xs shadow-2xl overflow-hidden text-xs">
                 <!-- Modal Header -->
                 <div class="bg-[#1c1c1c] text-white px-5 py-3.5 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
-                        <span class="text-base">💬</span>
+                        <span class="text-base">🖼️</span>
                         <div>
                             <span class="font-bold uppercase tracking-wider block">Bulk WhatsApp Invoice Sender</span>
-                            <span class="text-[11px] text-neutral-300">Send formatted Official Order Invoices to selected customers</span>
+                            <span class="text-[11px] text-neutral-300">Send the exact Visual Invoice Image (PNG) directly to WhatsApp — no text wall</span>
                         </div>
                     </div>
                     <div class="flex items-center gap-3">
@@ -427,15 +427,15 @@
 
                 <!-- Action Toolbar -->
                 <div class="bg-emerald-50 border-b border-emerald-200 px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="text-[11px] text-emerald-900">
+                    <div class="text-[11px] text-emerald-950 leading-relaxed">
                         <template x-if="!waApiConfigured">
                             <span>
-                                <strong>100% Free Mode:</strong> Click <strong>"Send Next Pending →"</strong> to open each customer's WhatsApp with their Invoice ready to send.
+                                <strong>100% Free Image Mode:</strong> Click <strong>"Next: Copy Image &amp; Open WA →"</strong> — Invoice ছবিটি কপি হয়ে কাস্টমারের WhatsApp চ্যাট ওপেন হবে (কোনো টেক্সট ছাড়াই)। শুধু <kbd class="px-1.5 py-0.5 bg-white border border-emerald-300 rounded-xs font-mono font-bold">Ctrl + V</kbd> → <kbd class="px-1.5 py-0.5 bg-white border border-emerald-300 rounded-xs font-mono font-bold">Enter</kbd> চাপলেই ইনভয়েস চলে যাবে!
                             </span>
                         </template>
                         <template x-if="waApiConfigured">
                             <span>
-                                <strong>WhatsApp API Connected:</strong> Auto-send all pending invoices in 1 click, or send manually via WhatsApp Web/App.
+                                <strong>WhatsApp API Connected:</strong> Click <strong>"⚡ Auto-Send Image via API"</strong> to deliver the exact Visual Invoice PNG automatically to all selected numbers — zero text wall!
                             </span>
                         </template>
                     </div>
@@ -444,7 +444,7 @@
                                 @click="sendNextPending()"
                                 :disabled="waPendingCount === 0"
                                 class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold uppercase tracking-wider rounded-xs transition cursor-pointer inline-flex items-center gap-1.5">
-                            <span>💬 Send Next Pending</span>
+                            <span>🖼️ Next: Copy Image &amp; Open WA</span>
                             <span x-show="waPendingCount > 0">(<span x-text="waPendingCount"></span>) →</span>
                         </button>
                         <template x-if="waApiConfigured">
@@ -452,7 +452,7 @@
                                     @click="sendAllViaApi()"
                                     :disabled="waApiSending || waPendingCount === 0"
                                     class="px-3.5 py-2 bg-[#1c1c1c] hover:bg-black disabled:opacity-40 text-white font-bold uppercase tracking-wider rounded-xs transition cursor-pointer">
-                                <span x-text="waApiSending ? 'Sending via API...' : '⚡ Auto-Send All via API'"></span>
+                                <span x-text="waApiSending ? 'Sending Images via API...' : '⚡ Auto-Send Image via API'"></span>
                             </button>
                         </template>
                         <button type="button"
@@ -470,7 +470,7 @@
                      x-text="waApiSummary"></div>
 
                 <!-- Scrollable Queue List -->
-                <div class="p-4 sm:p-5 space-y-3 max-h-[60vh] overflow-y-auto bg-neutral-50/60">
+                <div class="p-4 sm:p-5 space-y-3 max-h-[62vh] overflow-y-auto bg-neutral-50/60">
                     <template x-for="(item, idx) in waQueue" :key="item.id">
                         <div class="bg-white border rounded-xs p-3.5 shadow-2xs transition"
                              :class="item.sent ? 'border-emerald-300 bg-emerald-50/30' : 'border-neutral-200'">
@@ -497,39 +497,51 @@
                                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                     <button type="button" @click="item.expanded = !item.expanded"
                                             class="px-2.5 py-1.5 border border-neutral-300 hover:border-black bg-white text-neutral-800 font-bold rounded-xs transition cursor-pointer">
-                                        <span x-text="item.expanded ? 'Hide Invoice' : '👁 Preview / Edit'"></span>
+                                        <span x-text="item.expanded ? 'Hide Preview' : '👁 Preview Invoice'"></span>
                                     </button>
-                                    <button type="button" @click="copyQueueItem(item)"
+                                    <button type="button" @click="copyQueueItemImage(item)"
                                             class="px-2.5 py-1.5 border border-neutral-300 hover:border-black bg-white text-neutral-800 font-bold rounded-xs transition cursor-pointer">
-                                        <span x-text="item.copied ? '✓ Copied!' : '📋 Copy'"></span>
+                                        <span x-text="item.copied ? '✓ Image Copied!' : '📋 Copy Image'"></span>
                                     </button>
-                                    <button type="button" @click="openWhatsAppForItem(item)"
-                                            :disabled="!item.wa_phone"
+                                    <a :href="item.invoice_download_url"
+                                       class="px-2.5 py-1.5 border border-neutral-300 hover:border-black bg-white text-neutral-800 font-bold rounded-xs transition inline-flex items-center gap-1">
+                                        <span>⬇️ PNG</span>
+                                    </a>
+                                    <button type="button" @click="copyImageAndOpenWhatsApp(item)"
+                                            :disabled="!item.wa_phone || item.busy"
                                             class="px-3 py-1.5 font-bold rounded-xs transition cursor-pointer inline-flex items-center gap-1"
                                             :class="item.sent ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'">
                                         <span>💬</span>
-                                        <span x-text="item.sent ? 'Send Again' : 'Send WhatsApp'"></span>
+                                        <span x-text="item.busy ? 'Copying...' : (item.sent ? 'Copy & Open Again' : 'Copy Image & Open WA')"></span>
                                     </button>
                                 </div>
                             </div>
 
-                            <!-- Collapsible Invoice Preview & Editor -->
+                            <!-- Collapsible Visual Invoice Image Preview -->
                             <div x-show="item.expanded" x-cloak class="mt-3 pt-3 border-t border-neutral-200">
-                                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
-                                    WhatsApp Invoice Message (Editable before sending)
-                                </label>
-                                <textarea x-model="item.message"
-                                          rows="13"
-                                          class="w-full font-mono text-[11px] leading-relaxed p-3 border border-neutral-300 rounded-xs bg-neutral-50 focus:bg-white focus:outline-none focus:border-emerald-600"></textarea>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                                        Exact Invoice PNG that goes to WhatsApp
+                                    </span>
+                                    <a :href="item.invoice_html_url" target="_blank" class="text-[11px] font-bold text-neutral-700 underline hover:text-black">
+                                        Open Print View ↗
+                                    </a>
+                                </div>
+                                <div class="border border-neutral-200 bg-neutral-100 p-2 rounded-xs flex justify-center">
+                                    <img :src="item.invoice_image_url"
+                                         :alt="'Invoice #' + item.order_number"
+                                         loading="lazy"
+                                         class="w-full max-w-2xl h-auto bg-white shadow-sm border border-neutral-200">
+                                </div>
                             </div>
                         </div>
                     </template>
                 </div>
 
                 <!-- Modal Footer -->
-                <div class="bg-neutral-50 px-5 py-3 border-t border-neutral-200 flex items-center justify-between">
+                <div class="bg-neutral-50 px-5 py-3 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2">
                     <span class="text-[11px] text-neutral-500">
-                        All messages use the official <strong>Moutoshi Handbag</strong> WhatsApp Invoice layout.
+                        Tip: WhatsApp চ্যাট ওপেন হলেই শুধু <strong>Ctrl + V</strong> দিয়ে <strong>Enter</strong> চাপুন — সরাসরি Invoice ছবিটি চলে যাবে!
                     </span>
                     <button type="button" @click="waModalOpen = false"
                             class="px-4 py-2 bg-[#1c1c1c] hover:bg-black text-white font-bold uppercase tracking-wider rounded-xs cursor-pointer">
@@ -554,6 +566,7 @@
             const pageOrderIds = @json($orders->pluck('id')->values());
             const orderWhatsAppMap = @json($orderWhatsAppData);
             const whatsAppApiConfigured = @json((bool) $whatsAppApiConfigured);
+            const pngBlobCache = {};
 
             return {
                 pageOrderIds,
@@ -619,7 +632,28 @@
                     if (this.toastTimer) clearTimeout(this.toastTimer);
                     this.toastTimer = setTimeout(() => {
                         this.toastMessage = '';
-                    }, 2600);
+                    }, 3400);
+                },
+
+                async fetchInvoiceBlob(item) {
+                    if (pngBlobCache[item.id]) {
+                        return pngBlobCache[item.id];
+                    }
+                    const res = await fetch(item.invoice_image_url, { credentials: 'same-origin' });
+                    if (!res.ok) {
+                        throw new Error('Could not render invoice image');
+                    }
+                    const blob = await res.blob();
+                    pngBlobCache[item.id] = blob;
+                    return blob;
+                },
+
+                prefetchQueueBlobs(items) {
+                    items.forEach(item => {
+                        if (!pngBlobCache[item.id]) {
+                            this.fetchInvoiceBlob(item).catch(() => {});
+                        }
+                    });
                 },
 
                 buildQueueItem(id, expandFirst = false) {
@@ -629,6 +663,7 @@
                         ...data,
                         sent: false,
                         copied: false,
+                        busy: false,
                         expanded: expandFirst,
                         apiStatus: '',
                         apiError: false,
@@ -639,10 +674,11 @@
                     if (this.selectedIds.length === 0) return;
                     const ordered = this.pageOrderIds.filter(id => this.selectedIds.includes(id));
                     this.waQueue = ordered
-                        .map((id, idx) => this.buildQueueItem(id, ordered.length === 1 && idx === 0))
+                        .map((id, idx) => this.buildQueueItem(id, idx === 0))
                         .filter(Boolean);
                     this.waApiSummary = '';
                     this.waModalOpen = true;
+                    this.prefetchQueueBlobs(this.waQueue);
 
                     if (autoSendApi && this.waApiConfigured) {
                         this.sendAllViaApi();
@@ -655,58 +691,96 @@
                     this.waQueue = [item];
                     this.waApiSummary = '';
                     this.waModalOpen = true;
+                    this.prefetchQueueBlobs(this.waQueue);
                 },
 
-                copySingleInvoice(id) {
-                    const data = this.orderWhatsAppMap[id] || this.orderWhatsAppMap[String(id)];
-                    if (!data) return;
-                    this.copyText(data.message).then(() => {
-                        this.showToast('✓ Invoice #' + data.order_number + ' copied to clipboard!');
-                    });
-                },
-
-                copyQueueItem(item) {
-                    this.copyText(item.message).then(() => {
-                        item.copied = true;
-                        setTimeout(() => { item.copied = false; }, 1800);
-                        this.showToast('✓ Invoice #' + item.order_number + ' copied!');
-                    });
-                },
-
-                copyText(text) {
-                    if (navigator.clipboard && window.isSecureContext) {
-                        return navigator.clipboard.writeText(text);
+                async copyBlobToClipboard(blob) {
+                    if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && window.isSecureContext) {
+                        await navigator.clipboard.write([
+                            new ClipboardItem({ 'image/png': blob })
+                        ]);
+                        return true;
                     }
-                    return new Promise((resolve) => {
-                        const ta = document.createElement('textarea');
-                        ta.value = text;
-                        ta.style.position = 'fixed';
-                        ta.style.opacity = '0';
-                        document.body.appendChild(ta);
-                        ta.select();
-                        try { document.execCommand('copy'); } catch (e) {}
-                        document.body.removeChild(ta);
-                        resolve();
-                    });
+                    return false;
                 },
 
-                buildLiveWaUrl(item) {
-                    if (!item.wa_phone) return null;
-                    return 'https://wa.me/' + item.wa_phone + '?text=' + encodeURIComponent(item.message);
+                async copyQueueItemImage(item) {
+                    try {
+                        item.busy = true;
+                        const blob = await this.fetchInvoiceBlob(item);
+                        const ok = await this.copyBlobToClipboard(blob);
+                        item.busy = false;
+                        if (ok) {
+                            item.copied = true;
+                            setTimeout(() => { item.copied = false; }, 2200);
+                            this.showToast('✓ Invoice #' + item.order_number + ' image copied! Paste (Ctrl+V) in WhatsApp.');
+                        } else {
+                            window.location.href = item.invoice_download_url;
+                            this.showToast('⬇️ Invoice PNG downloaded (browser blocked clipboard image copy).');
+                        }
+                    } catch (e) {
+                        item.busy = false;
+                        this.showToast('Could not copy image: ' + e.message);
+                    }
                 },
 
-                openWhatsAppForItem(item) {
-                    const url = this.buildLiveWaUrl(item);
-                    if (!url) return;
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                    item.sent = true;
-                    item.apiError = false;
+                async copyImageAndOpenWhatsApp(item) {
+                    if (!item.wa_chat_url) return;
+                    try {
+                        item.busy = true;
+                        const blob = await this.fetchInvoiceBlob(item);
+
+                        // On mobile devices that support native file sharing, offer direct file share
+                        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+                        if (isMobile && navigator.canShare) {
+                            const file = new File([blob], `Invoice-${item.order_number}.png`, { type: 'image/png' });
+                            if (navigator.canShare({ files: [file] })) {
+                                item.busy = false;
+                                try {
+                                    await navigator.share({ files: [file] });
+                                    item.sent = true;
+                                    return;
+                                } catch (shareErr) {
+                                    if (shareErr && shareErr.name === 'AbortError') return;
+                                }
+                            }
+                        }
+
+                        const copied = await this.copyBlobToClipboard(blob).catch(() => false);
+                        item.busy = false;
+
+                        window.open(item.wa_chat_url, '_blank', 'noopener,noreferrer');
+                        item.sent = true;
+                        item.apiError = false;
+
+                        if (copied) {
+                            item.copied = true;
+                            setTimeout(() => { item.copied = false; }, 2500);
+                            this.showToast('✓ Invoice #' + item.order_number + ' copied! Press Ctrl+V → Enter in WhatsApp.');
+                        } else {
+                            const a = document.createElement('a');
+                            a.href = item.invoice_download_url;
+                            a.download = `Invoice-${item.order_number}.png`;
+                            a.click();
+                            this.showToast('⬇️ PNG downloaded & WhatsApp opened — attach Invoice-' + item.order_number + '.png');
+                        }
+                    } catch (e) {
+                        item.busy = false;
+                        window.open(item.wa_chat_url, '_blank', 'noopener,noreferrer');
+                        this.showToast('Opened WhatsApp — download PNG to attach.');
+                    }
+                },
+
+                copyAndOpenSingleImage(id) {
+                    const item = this.buildQueueItem(id, false);
+                    if (!item) return;
+                    this.copyImageAndOpenWhatsApp(item);
                 },
 
                 sendNextPending() {
-                    const next = this.waQueue.find(i => !i.sent && i.wa_phone);
+                    const next = this.waQueue.find(i => !i.sent && i.wa_chat_url);
                     if (!next) return;
-                    this.openWhatsAppForItem(next);
+                    this.copyImageAndOpenWhatsApp(next);
                 },
 
                 resetWaQueueStatus() {
@@ -725,11 +799,6 @@
                     this.waApiSending = true;
                     this.waApiSummary = '';
 
-                    const customMessages = {};
-                    pending.forEach(i => {
-                        customMessages[i.id] = i.message;
-                    });
-
                     fetch('{{ route("admin.orders.bulk-whatsapp") }}', {
                         method: 'POST',
                         headers: {
@@ -739,7 +808,6 @@
                         },
                         body: JSON.stringify({
                             order_ids: pending.map(i => i.id),
-                            custom_messages: customMessages,
                             send_via_api: true
                         })
                     })
@@ -756,10 +824,10 @@
                                 }
                             });
                             this.waApiSummaryType = (data.failed_count || 0) > 0 && (data.sent_count || 0) === 0 ? 'error' : 'success';
-                            this.waApiSummary = `API Dispatch Complete: ${data.sent_count || 0} sent, ${data.failed_count || 0} failed.`;
+                            this.waApiSummary = `API Image Dispatch Complete: ${data.sent_count || 0} sent, ${data.failed_count || 0} failed.`;
                         } else {
                             this.waApiSummaryType = 'error';
-                            this.waApiSummary = 'WhatsApp API is not configured. Use "Send Next Pending" to send via WhatsApp Web/App.';
+                            this.waApiSummary = 'WhatsApp API is not configured. Use "Next: Copy Image & Open WA" to send via WhatsApp Web/App.';
                         }
                     })
                     .catch(err => {

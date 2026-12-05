@@ -93,9 +93,44 @@
 </head>
 <body>
 
-    <div class="no-print" style="max-width: 800px; margin: auto; text-align: right;">
+    @php
+        $waService = app(\App\Services\WhatsAppNotificationService::class);
+        $invoiceImgUrl = $waService->invoiceImageUrl($order);
+        $waDirectUrl = $waService->buildDirectChatUrl($order);
+    @endphp
+    <div class="no-print" style="max-width: 800px; margin: auto; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        @if($waDirectUrl)
+            <button id="wa-copy-btn" class="print-btn" style="background: #059669;" onclick="copyInvoiceImageForWhatsApp()">
+                🖼️ Copy Invoice Image &amp; Open WhatsApp
+            </button>
+        @endif
+        <a href="{{ $invoiceImgUrl }}?download=1" class="print-btn" style="background: #374151; text-decoration: none; display: inline-block;">
+            ⬇️ Download PNG
+        </a>
         <button class="print-btn" onclick="window.print()">Print Packing Invoice</button>
     </div>
+    <script>
+        async function copyInvoiceImageForWhatsApp() {
+            const btn = document.getElementById('wa-copy-btn');
+            const imgUrl = @json($invoiceImgUrl);
+            const waUrl = @json($waDirectUrl);
+            if (btn) btn.textContent = 'Copying Invoice Image...';
+            try {
+                const res = await fetch(imgUrl, { credentials: 'same-origin' });
+                const blob = await res.blob();
+                let copied = false;
+                if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && window.isSecureContext) {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    copied = true;
+                }
+                if (waUrl) window.open(waUrl, '_blank', 'noopener,noreferrer');
+                if (btn) btn.textContent = copied ? '✓ Copied! Press Ctrl+V in WhatsApp' : '⬇️ Opened WhatsApp';
+            } catch (e) {
+                if (waUrl) window.open(waUrl, '_blank', 'noopener,noreferrer');
+                if (btn) btn.textContent = '🖼️ Copy Invoice Image & Open WhatsApp';
+            }
+        }
+    </script>
 
     <div class="invoice-box">
         <div class="header">

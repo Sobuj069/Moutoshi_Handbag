@@ -62,7 +62,9 @@ class OrderNotificationsTest extends TestCase
         Http::assertSent(function ($request) use ($order): bool {
             return str_contains($request->url(), 'graph.facebook.com/v21.0/123456789012345/messages')
                 && $request['to'] === '8801711998877'
-                && str_contains($request['text']['body'], $order->order_number);
+                && $request['type'] === 'image'
+                && str_contains((string) ($request['image']['link'] ?? ''), "/invoice/{$order->order_number}/")
+                && str_ends_with((string) ($request['image']['link'] ?? ''), '.png');
         });
     }
 
@@ -97,9 +99,10 @@ class OrderNotificationsTest extends TestCase
         Mail::assertSent(OrderConfirmationMail::class, fn (OrderConfirmationMail $mail): bool => $mail->hasTo('raisa@gmail.com'));
 
         Http::assertSent(function ($request) use ($order): bool {
-            return str_contains($request->url(), 'api.ultramsg.com/instance9999/messages/chat')
+            return str_contains($request->url(), 'api.ultramsg.com/instance9999/messages/image')
                 && $request['to'] === '8801811223344'
-                && str_contains($request['body'], $order->order_number);
+                && str_contains((string) ($request['image'] ?? ''), "/invoice/{$order->order_number}/")
+                && str_ends_with((string) ($request['image'] ?? ''), '.png');
         });
     }
 
@@ -128,11 +131,16 @@ class OrderNotificationsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.orders.show', $order->id))
             ->assertStatus(200)
-            ->assertSee('WhatsApp Customer')
-            ->assertSee('Copy WhatsApp Invoice');
+            ->assertSee('WhatsApp Invoice Image')
+            ->assertSee('Invoice PNG');
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.invoice', $order->id))
+            ->assertStatus(200)
+            ->assertSee('Copy Invoice Image');
     }
 
-    public function test_whatsapp_message_uses_official_invoice_layout_and_bulk_queue_works(): void
+    public function test_signed_invoice_png_renders_and_bulk_queue_uses_direct_image_mode(): void
     {
         $admin = User::where('is_admin', true)->firstOrFail();
         $product = Product::where('is_active', true)->firstOrFail();
@@ -201,18 +209,23 @@ class OrderNotificationsTest extends TestCase
 
         $items = $queueResponse->json('items');
         $this->assertCount(2, $items);
-        $this->assertStringContainsString('MOUTOSHI HANDBAG', $items[0]['message']);
-        $this->assertStringContainsString('Official Order Invoice', $items[0]['message']);
-        $this->assertStringContainsString('#MH-BULK01', $items[0]['message']);
-        $this->assertStringContainsString('BILL TO', $items[0]['message']);
-        $this->assertStringContainsString('ORDER ITEMS', $items[0]['message']);
-        $this->assertStringContainsString('TOTAL PAYABLE: ৳1,470', $items[0]['message']);
-        $this->assertStringContainsString('Discount: -৳100', $items[0]['message']);
-        $this->assertStringStartsWith('https://wa.me/8801712345678?text=', $items[0]['wa_url']);
-        $this->assertStringStartsWith('https://wa.me/8801812345678?text=', $items[1]['wa_url']);
+        $this->assertSame('https://wa.me/8801712345678', $items[0]['wa_chat_url']);
+        $this->assertSame('https://wa.me/8801812345678', $items[1]['wa_chat_url']);
+        $this->assertStringContainsString('/invoice/MH-BULK01/', $items[0]['invoice_image_url']);
+
+        // Verify signed public PNG endpoint serves a real PNG binary
+        $pngPath = parse_url($items[0]['invoice_image_url'], PHP_URL_PATH);
+        $pngResponse = $this->get($pngPath);
+        $pngResponse->assertStatus(200)
+            ->assertHeader('Content-Type', 'image/png');
+        $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", $pngResponse->getContent());
+
+        // Invalid signature must be rejected
+        $this->get('/invoice/MH-BULK01/invalid-signature-000000.png')
+            ->assertStatus(403);
     }
 
-    public function test_admin_can_auto_send_bulk_whatsapp_invoices_via_api(): void
+    public function test_admin_can_auto_send_bulk_whatsapp_invoice_images_via_api(): void
     {
         Http::fake([
             'https://wa-gateway.example.com/*' => Http::response(['ok' => true], 200),
@@ -262,8 +275,9 @@ class OrderNotificationsTest extends TestCase
         Http::assertSent(function ($request): bool {
             return str_contains($request->url(), 'wa-gateway.example.com/bulk-send')
                 && $request['phone'] === '8801911223344'
-                && str_contains($request['message'], 'Official Order Invoice')
-                && str_contains($request['message'], '#MH-API01');
+                && $request['type'] === 'image'
+                && str_contains((string) ($request['invoice_image_url'] ?? ''), '/invoice/MH-API01/')
+                && str_ends_with((string) ($request['invoice_image_url'] ?? ''), '.png');
         });
     }
 }

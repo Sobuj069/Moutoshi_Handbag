@@ -76,10 +76,33 @@
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <meta name="theme-color" content="#1c1c1c">
 
-    <!-- Google Fonts: Jost -->
+    <!-- Google Fonts: Jost (Non-Render-Blocking Async Load) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
+
+    @stack('head_preload')
+
+    <!-- Inline Initial Cart State (avoids extra /cart/data network request on first paint) -->
+    @php
+        $initCartItems = array_values(session('cart', []));
+        $initCartSubtotal = collect($initCartItems)->sum(fn ($item) => ((float) ($item['price'] ?? 0)) * ((int) ($item['quantity'] ?? 1)));
+        $initCartCount = collect($initCartItems)->sum('quantity');
+        $initCustomerPhone = trim((string) session('customer_phone', auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : ''));
+        $initFreeThreshold = (float) \App\Models\Setting::get('free_delivery_threshold', 0);
+        $initMoutoshiPayload = [
+            'items' => $initCartItems,
+            'count' => (int) $initCartCount,
+            'subtotal' => (float) $initCartSubtotal,
+            'freeShippingThreshold' => $initFreeThreshold,
+            'customer_phone' => $initCustomerPhone,
+        ];
+    @endphp
+    <script>
+        window.__MOUTOSHI_INIT__ = @json($initMoutoshiPayload);
+    </script>
 
     <!-- Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])

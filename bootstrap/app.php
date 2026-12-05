@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\TrackStorefrontVisit;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->web(append: [
             TrackStorefrontVisit::class,
+            AddSecurityHeaders::class,
         ]);
         $middleware->validateCsrfTokens(except: [
             'webhooks/facebook',

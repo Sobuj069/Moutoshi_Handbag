@@ -31,9 +31,11 @@
                     <span class="text-xs font-semibold px-2 py-0.5 bg-neutral-100 text-neutral-700 rounded-full" 
                           x-text="$store.cart.count">0</span>
                 </div>
-                <button @click="$store.cart.closeDrawer()" 
-                        class="text-neutral-400 hover:text-black p-1 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="button"
+                        @click="$store.cart.closeDrawer()" 
+                        aria-label="Close shopping bag"
+                        class="text-neutral-500 hover:text-black p-1 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
@@ -86,10 +88,12 @@
                                     <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-900 line-clamp-2">
                                         <a :href="'/products/' + item.slug" x-text="item.title" class="hover:text-[#c9a66b] transition"></a>
                                     </h3>
-                                    <button @click="$store.cart.removeItem(item.cart_key)" 
-                                            class="text-neutral-400 hover:text-red-600 transition ml-2 p-0.5" 
-                                            title="Remove">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    <button type="button"
+                                            @click="$store.cart.removeItem(item.cart_key)" 
+                                            class="text-neutral-500 hover:text-red-600 transition ml-2 p-0.5 cursor-pointer" 
+                                            title="Remove"
+                                            aria-label="Remove item from bag">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                     </button>
                                 </div>
                                 <p class="text-[11px] text-neutral-500 mt-1 uppercase" x-show="item.variant" x-text="'Color: ' + item.variant"></p>
@@ -102,11 +106,15 @@
                             <!-- Quantity Selector -->
                             <div class="flex items-center mt-3">
                                 <div class="flex items-center border border-neutral-300">
-                                    <button @click="$store.cart.updateQuantity(item.cart_key, item.quantity - 1)" 
-                                            class="px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-100 transition">-</button>
+                                    <button type="button"
+                                            @click="$store.cart.updateQuantity(item.cart_key, item.quantity - 1)" 
+                                            aria-label="Decrease quantity"
+                                            class="px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-100 transition cursor-pointer">-</button>
                                     <span class="px-3 py-1 text-xs font-semibold text-neutral-900" x-text="item.quantity"></span>
-                                    <button @click="$store.cart.updateQuantity(item.cart_key, item.quantity + 1)" 
-                                            class="px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-100 transition">+</button>
+                                    <button type="button"
+                                            @click="$store.cart.updateQuantity(item.cart_key, item.quantity + 1)" 
+                                            aria-label="Increase quantity"
+                                            class="px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-100 transition cursor-pointer">+</button>
                                 </div>
                                 <span class="ml-auto text-xs font-bold text-neutral-900">
                                     ৳ <span x-text="(item.price * item.quantity).toLocaleString()"></span>

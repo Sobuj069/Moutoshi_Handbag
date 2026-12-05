@@ -5,15 +5,19 @@
             
             <!-- Left: Mobile menu button & Secondary actions -->
             <div class="flex items-center lg:hidden">
-                <button @click="mobileMenuOpen = !mobileMenuOpen" 
-                        class="p-2 text-neutral-800 hover:text-black focus:outline-none"
+                <button type="button"
+                        @click="mobileMenuOpen = !mobileMenuOpen" 
+                        class="p-2 text-neutral-800 hover:text-black focus:outline-none cursor-pointer"
                         aria-label="Toggle Navigation">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"></path>
                     </svg>
                 </button>
-                <button @click="$dispatch('open-search')" class="p-2 text-neutral-800 hover:text-black">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="button"
+                        @click="$dispatch('open-search')"
+                        aria-label="Search store"
+                        class="p-2 text-neutral-800 hover:text-black cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                 </button>
@@ -21,15 +25,18 @@
 
             <!-- Logo -->
             <div class="flex-1 lg:flex-none text-center lg:text-left">
-                <a href="{{ route('home') }}" class="inline-block group py-1">
-                    <img src="{{ asset('assets/images/logo.png') }}" 
+                <a href="{{ route('home') }}" class="inline-block group py-1" aria-label="Moutoshi Handbag Home">
+                    <img src="{{ \App\Support\ImageOptimizer::webpUrl(asset('assets/images/logo.png')) }}" 
                          alt="Moutoshi Handbag" 
+                         width="79"
+                         height="48"
+                         decoding="async"
                          class="h-10 sm:h-12 w-auto object-contain mx-auto lg:mx-0 group-hover:opacity-90 transition">
                 </a>
             </div>
 
             <!-- Desktop Navigation Links -->
-            <nav class="hidden lg:flex items-center space-x-7 text-[13px] font-medium tracking-[0.12em] uppercase text-neutral-800">
+            <nav aria-label="Main Navigation" class="hidden lg:flex items-center space-x-7 text-[13px] font-medium tracking-[0.12em] uppercase text-neutral-800">
                 <a href="{{ route('shop.index', 'women') }}" class="py-2 hover:text-[#c9a66b] transition-colors relative group">
                     Women
                     <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#c9a66b] transition-all duration-300 group-hover:w-full"></span>
@@ -58,7 +65,7 @@
                     Duffles
                     <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#c9a66b] transition-all duration-300 group-hover:w-full"></span>
                 </a>
-                <a href="{{ route('shop.index', 'all') }}" class="py-2 text-[#c9a66b] font-semibold hover:text-black transition-colors relative group">
+                <a href="{{ route('shop.index', 'all') }}" class="py-2 text-[#85622a] font-semibold hover:text-black transition-colors relative group">
                     Sale 75% Off
                     <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-black transition-all duration-300 group-hover:w-full"></span>
                 </a>
@@ -67,9 +74,11 @@
             <!-- Right Actions: Search, Track, Admin, Cart -->
             <div class="flex items-center space-x-3 sm:space-x-5">
                 <!-- Search Button -->
-                <button @click="$dispatch('open-search')" 
-                        class="hidden lg:flex items-center gap-1.5 text-neutral-700 hover:text-black transition text-xs tracking-wider uppercase font-medium">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="button"
+                        @click="$dispatch('open-search')" 
+                        aria-label="Search store"
+                        class="hidden lg:flex items-center gap-1.5 text-neutral-700 hover:text-black transition text-xs tracking-wider uppercase font-medium cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                     <span>Search</span>
@@ -78,8 +87,9 @@
                 <!-- Track Order Link -->
                 <a href="{{ route('order.track') }}" 
                    title="Track Order"
+                   aria-label="Track Order"
                    class="hidden sm:flex text-neutral-700 hover:text-black transition p-1">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"></path>
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"></path>
                     </svg>
@@ -140,9 +150,9 @@
         <div class="relative w-4/5 max-w-sm bg-white h-full shadow-2xl flex flex-col justify-between py-6 px-6 z-10 overflow-y-auto">
             <div>
                 <div class="flex items-center justify-between border-b pb-4">
-                    <img src="{{ asset('assets/images/logo.png') }}" alt="Moutoshi Handbag" class="h-8 w-auto object-contain">
-                    <button @click="mobileMenuOpen = false" class="p-2 text-neutral-500 hover:text-black">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    <img src="{{ \App\Support\ImageOptimizer::webpUrl(asset('assets/images/logo.png')) }}" alt="Moutoshi Handbag" width="53" height="32" loading="lazy" decoding="async" class="h-8 w-auto object-contain">
+                    <button type="button" @click="mobileMenuOpen = false" aria-label="Close navigation menu" class="p-2 text-neutral-600 hover:text-black cursor-pointer">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
@@ -154,7 +164,7 @@
                     <a href="{{ route('shop.index', 'backpacks') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Backpacks</a>
                     <a href="{{ route('shop.index', 'wallets-card-holders') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Wallets & Clutches</a>
                     <a href="{{ route('shop.index', 'duffle-bags') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Duffle Bags</a>
-                    <a href="{{ route('shop.index', 'all') }}" @click="mobileMenuOpen = false" class="py-2 text-[#c9a66b] font-bold">Clearance Sale 75% Off</a>
+                    <a href="{{ route('shop.index', 'all') }}" @click="mobileMenuOpen = false" class="py-2 text-[#85622a] font-bold">Clearance Sale 75% Off</a>
                 </div>
             </div>
 

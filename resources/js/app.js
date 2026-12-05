@@ -28,7 +28,21 @@ Alpine.store('cart', {
             }
         } catch (e) {}
 
-        this.fetchCart();
+        if (window.__MOUTOSHI_INIT__) {
+            const initData = window.__MOUTOSHI_INIT__;
+            this.items = initData.items || [];
+            this.count = initData.count || 0;
+            this.subtotal = initData.subtotal || 0;
+            this.freeShippingThreshold = initData.freeShippingThreshold || 2500;
+
+            if (initData.customer_phone) {
+                this.setSavedPhone(initData.customer_phone);
+            } else if (this.customerPhone && /^01[3-9]\d{8}$/.test(this.customerPhone)) {
+                this.syncPhoneToServer(this.customerPhone).catch(() => {});
+            }
+        } else {
+            this.fetchCart();
+        }
     },
 
     normalizeBdPhone(raw) {

@@ -95,8 +95,8 @@
                     </h3>
                     <p class="text-[11px] text-neutral-500">অর্ডার করতে নিচের তথ্যগুলো পূরণ করুন</p>
                 </div>
-                <button @click="$store.cart.closeBuyNow()" class="text-neutral-400 hover:text-black p-1">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                <button type="button" @click="$store.cart.closeBuyNow()" aria-label="Close quick order modal" class="text-neutral-500 hover:text-black p-1 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
 

@@ -116,6 +116,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+    Route::post('/orders/{order}/items', [AdminOrderController::class, 'updateItems'])->name('orders.update-items');
+    Route::post('/orders/{order}/customer', [AdminOrderController::class, 'updateCustomer'])->name('orders.update-customer');
     Route::post('/orders/{order}/send-pathao', [AdminOrderController::class, 'sendToPathao'])->name('orders.send-pathao');
     Route::post('/orders/{order}/track-pathao', [AdminOrderController::class, 'trackPathao'])->name('orders.track-pathao');
     Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice'])->name('orders.invoice');

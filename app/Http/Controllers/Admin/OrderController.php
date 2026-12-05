@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\Setting;
 use App\Services\PathaoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -45,8 +49,16 @@ class OrderController extends Controller
         $pathaoConfigured = $pathaoService->isConfigured();
         $pathaoStores = $pathaoConfigured ? $pathaoService->getStores() : [];
         $pathaoCities = $pathaoConfigured ? $pathaoService->getCities() : [];
+        $catalogProducts = Product::orderBy('title')
+            ->get(['id', 'title', 'price', 'primary_image'])
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'title' => $p->title,
+                'price' => (float) $p->price,
+                'image_url' => $p->primary_image_url,
+            ]);
 
-        return view('admin.orders.show', compact('order', 'pathaoConfigured', 'pathaoStores', 'pathaoCities'));
+        return view('admin.orders.show', compact('order', 'pathaoConfigured', 'pathaoStores', 'pathaoCities', 'catalogProducts'));
     }
 
     public function updateStatus(Request $request, Order $order)
@@ -62,6 +74,99 @@ class OrderController extends Controller
         ]);
 
         return back()->with('success', "Order #{$order->order_number} status updated to {$request->order_status}.");
+    }
+
+    public function updateItems(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'nullable|exists:products,id',
+            'items.*.product_name' => 'required|string|max:255',
+            'items.*.variant_name' => 'nullable|string|max:120',
+            'items.*.price' => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.image_url' => 'nullable|string|max:500',
+            'delivery_charge' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+        ]);
+
+        DB::transaction(function () use ($order, $validated) {
+            $subtotal = 0;
+            $order->items()->delete();
+
+            foreach ($validated['items'] as $row) {
+                $price = (float) $row['price'];
+                $qty = (int) $row['quantity'];
+                $lineTotal = $price * $qty;
+                $subtotal += $lineTotal;
+
+                $imageUrl = $row['image_url'] ?? null;
+                if (empty($imageUrl) && !empty($row['product_id'])) {
+                    $product = Product::find($row['product_id']);
+                    $imageUrl = $product?->primary_image_url;
+                }
+
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $row['product_id'] ?: null,
+                    'product_name' => $row['product_name'],
+                    'variant_name' => $row['variant_name'] ?? null,
+                    'price' => $price,
+                    'quantity' => $qty,
+                    'total' => $lineTotal,
+                    'image_url' => $imageUrl,
+                ]);
+            }
+
+            $deliveryCharge = (float) $validated['delivery_charge'];
+            $discount = (float) ($validated['discount'] ?? 0);
+            $total = max(0, $subtotal + $deliveryCharge - $discount);
+
+            $order->update([
+                'subtotal' => $subtotal,
+                'delivery_charge' => $deliveryCharge,
+                'discount' => $discount,
+                'total' => $total,
+            ]);
+        });
+
+        return back()->with('success', "Order #{$order->order_number} items and pricing updated.");
+    }
+
+    public function updateCustomer(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'customer_name' => 'required|string|max:120',
+            'customer_phone' => 'required|string|max:30',
+            'customer_email' => 'nullable|email|max:120',
+            'delivery_address' => 'required|string|max:500',
+            'city_zone' => 'required|in:inside_dhaka,outside_dhaka',
+            'payment_method' => 'nullable|in:cash_on_delivery,bkash,nagad',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $deliveryCharge = (float) $order->delivery_charge;
+        if ($request->boolean('sync_zone_delivery_charge')) {
+            $deliveryCharge = $validated['city_zone'] === 'inside_dhaka'
+                ? (float) Setting::get('delivery_inside_dhaka', 80)
+                : (float) Setting::get('delivery_outside_dhaka', 130);
+        }
+
+        $total = max(0, (float) $order->subtotal + $deliveryCharge - (float) $order->discount);
+
+        $order->update([
+            'customer_name' => $validated['customer_name'],
+            'customer_phone' => $validated['customer_phone'],
+            'customer_email' => $validated['customer_email'] ?? null,
+            'delivery_address' => $validated['delivery_address'],
+            'city_zone' => $validated['city_zone'],
+            'payment_method' => $validated['payment_method'] ?? $order->payment_method,
+            'notes' => $validated['notes'] ?? null,
+            'delivery_charge' => $deliveryCharge,
+            'total' => $total,
+        ]);
+
+        return back()->with('success', "Customer & delivery details for Order #{$order->order_number} updated.");
     }
 
     public function sendToPathao(Request $request, Order $order, PathaoService $pathaoService)

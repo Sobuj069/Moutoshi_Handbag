@@ -36,4 +36,40 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    public function getResolvedImageUrlAttribute(): string
+    {
+        $raw = trim((string) $this->image_url);
+
+        // If stored URL points to a dev host or stale external seed host and product exists locally, use live product image
+        if ($raw === '' || str_contains($raw, 'localhost') || str_contains($raw, '127.0.0.1') || str_contains($raw, 'thepatchee.com')) {
+            if ($this->product && $this->product->primary_image) {
+                return $this->product->primary_image_url;
+            }
+            if ($raw !== '' && (str_contains($raw, 'localhost') || str_contains($raw, '127.0.0.1'))) {
+                $path = ltrim((string) parse_url($raw, PHP_URL_PATH), '/');
+                if ($path !== '') {
+                    return asset($path);
+                }
+            }
+        }
+
+        if ($raw !== '') {
+            if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+                return $raw;
+            }
+            if (str_starts_with($raw, 'assets/') || str_starts_with($raw, 'images/') || str_starts_with($raw, 'uploads/')) {
+                return asset($raw);
+            }
+            if (file_exists(public_path('uploads/' . $raw))) {
+                return asset('uploads/' . $raw);
+            }
+            if (str_starts_with($raw, 'storage/')) {
+                return asset($raw);
+            }
+            return asset('storage/' . ltrim($raw, '/'));
+        }
+
+        return asset('assets/images/logo.png');
+    }
 }

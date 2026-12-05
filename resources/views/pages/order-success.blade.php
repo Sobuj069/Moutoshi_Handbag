@@ -56,8 +56,10 @@
                     @foreach($order->items as $item)
                         <div class="py-3 flex items-center justify-between text-xs">
                             <div class="flex items-center gap-3">
-                                @if($item->image_url)
-                                    <img src="{{ $item->image_url }}" alt="{{ $item->product_name }}" class="w-12 h-14 object-cover border border-neutral-200">
+                                @if($item->image_url || $item->product)
+                                    <img src="{{ $item->resolved_image_url }}"
+                                         onerror="this.onerror=null; this.src='{{ asset('assets/images/logo.png') }}';"
+                                         alt="{{ $item->product_name }}" class="w-12 h-14 object-cover border border-neutral-200 bg-neutral-50">
                                 @endif
                                 <div>
                                     <h4 class="font-bold uppercase text-neutral-900">{{ $item->product_name }}</h4>

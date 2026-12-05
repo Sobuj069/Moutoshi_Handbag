@@ -29,61 +29,206 @@
         
         <!-- Left: Ordered Items & Costs (2 cols) -->
         <div class="lg:col-span-2 space-y-6">
-            
-            <!-- Items Table -->
-            <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs overflow-hidden">
-                <div class="p-6 border-b border-neutral-200">
+            @php
+                $editableItems = $order->items->map(fn ($it) => [
+                    'product_id' => $it->product_id,
+                    'product_name' => $it->product_name,
+                    'variant_name' => $it->variant_name ?? '',
+                    'price' => (float) $it->price,
+                    'quantity' => (int) $it->quantity,
+                    'image_url' => $it->image_url,
+                    'resolved_url' => $it->resolved_image_url,
+                ])->values();
+            @endphp
+
+            <!-- Items Table + Inline Editor -->
+            <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs overflow-hidden"
+                 x-data="{
+                     editing: false,
+                     items: {{ json_encode($editableItems) }},
+                     catalog: {{ json_encode($catalogProducts) }},
+                     deliveryCharge: {{ (float) $order->delivery_charge }},
+                     discount: {{ (float) $order->discount }},
+                     selectedProductId: '',
+                     addSelectedProduct() {
+                         if (!this.selectedProductId) return;
+                         const p = this.catalog.find(c => String(c.id) === String(this.selectedProductId));
+                         if (!p) return;
+                         this.items.push({
+                             product_id: p.id,
+                             product_name: p.title,
+                             variant_name: '',
+                             price: p.price,
+                             quantity: 1,
+                             image_url: p.image_url,
+                             resolved_url: p.image_url
+                         });
+                         this.selectedProductId = '';
+                     },
+                     removeItem(idx) {
+                         if (this.items.length > 1) {
+                             this.items.splice(idx, 1);
+                         }
+                     },
+                     get calcSubtotal() {
+                         return this.items.reduce((sum, it) => sum + ((parseFloat(it.price) || 0) * (parseInt(it.quantity) || 1)), 0);
+                     },
+                     get calcTotal() {
+                         return Math.max(0, this.calcSubtotal + (parseFloat(this.deliveryCharge) || 0) - (parseFloat(this.discount) || 0));
+                     }
+                 }">
+                <div class="p-6 border-b border-neutral-200 flex items-center justify-between gap-3">
                     <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900 font-sans">
-                        ITEMS IN THIS ORDER ({{ $order->items->count() }})
+                        ITEMS IN THIS ORDER (<span x-text="items.length"></span>)
                     </h3>
+                    <button type="button" @click="editing = !editing"
+                            class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border border-neutral-300 hover:border-black rounded-xs transition cursor-pointer"
+                            :class="editing ? 'bg-neutral-900 text-white border-black' : 'bg-white text-neutral-800'">
+                        <span x-text="editing ? 'Cancel Edit' : '✏️ Edit Items / Price'"></span>
+                    </button>
                 </div>
 
-                <div class="p-6 divide-y divide-neutral-200">
-                    @foreach($order->items as $item)
-                        <div class="py-4 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
-                            <div class="flex items-center gap-4">
-                                @if($item->image_url)
-                                    <img src="{{ $item->image_url }}" alt="{{ $item->product_name }}" 
-                                         class="w-14 h-16 object-cover border border-neutral-200 shrink-0">
-                                @endif
-                                <div>
-                                    <h4 class="font-bold text-neutral-900 uppercase">{{ $item->product_name }}</h4>
-                                    @if($item->variant_name)
-                                        <p class="text-[11px] text-neutral-500 uppercase">Variant: {{ $item->variant_name }}</p>
-                                    @endif
-                                    <p class="text-neutral-500 mt-1">
-                                        Qty: {{ $item->quantity }} × ৳ {{ number_format($item->price, 0) }}
-                                    </p>
+                <!-- Read Mode -->
+                <div x-show="!editing">
+                    <div class="p-6 divide-y divide-neutral-200">
+                        @foreach($order->items as $item)
+                            <div class="py-4 first:pt-0 last:pb-0 flex items-center justify-between text-xs gap-4">
+                                <div class="flex items-center gap-4 min-w-0">
+                                    <img src="{{ $item->resolved_image_url }}"
+                                         onerror="this.onerror=null; this.src='{{ asset('assets/images/logo.png') }}';"
+                                         alt="{{ $item->product_name }}"
+                                         class="w-14 h-16 object-cover border border-neutral-200 bg-neutral-50 rounded-xs shrink-0">
+                                    <div class="min-w-0">
+                                        <h4 class="font-bold text-neutral-900 uppercase">{{ $item->product_name }}</h4>
+                                        @if($item->variant_name)
+                                            <p class="text-[11px] text-neutral-500 uppercase">Variant: {{ $item->variant_name }}</p>
+                                        @endif
+                                        <p class="text-neutral-500 mt-1">
+                                            Qty: {{ $item->quantity }} × ৳ {{ number_format($item->price, 0) }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="font-extrabold text-neutral-900 text-sm shrink-0">
+                                    ৳ {{ number_format($item->total, 0) }}
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <!-- Totals -->
+                    <div class="p-6 bg-neutral-50 border-t border-neutral-200 space-y-2 text-xs">
+                        <div class="flex justify-between text-neutral-600">
+                            <span>Items Subtotal:</span>
+                            <span class="font-bold text-neutral-900">৳ {{ number_format($order->subtotal, 0) }}</span>
+                        </div>
+                        <div class="flex justify-between text-neutral-600">
+                            <span>Delivery Fee:</span>
+                            <span class="font-bold text-neutral-900">৳ {{ number_format($order->delivery_charge, 0) }}</span>
+                        </div>
+                        @if($order->discount > 0)
+                            <div class="flex justify-between text-green-700">
+                                <span>Discount:</span>
+                                <span class="font-bold">- ৳ {{ number_format($order->discount, 0) }}</span>
+                            </div>
+                        @endif
+                        <div class="flex justify-between text-base font-extrabold text-neutral-950 pt-3 border-t border-neutral-200">
+                            <span>Total Due:</span>
+                            <span>৳ {{ number_format($order->total, 0) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit Mode -->
+                <form x-show="editing" x-cloak action="{{ route('admin.orders.update-items', $order->id) }}" method="POST">
+                    @csrf
+                    <div class="p-6 space-y-4">
+                        <template x-for="(item, idx) in items" :key="idx">
+                            <div class="p-3.5 bg-neutral-50 border border-neutral-200 rounded-xs space-y-3 text-xs">
+                                <input type="hidden" :name="`items[${idx}][product_id]`" :value="item.product_id">
+                                <input type="hidden" :name="`items[${idx}][image_url]`" :value="item.image_url">
+
+                                <div class="flex items-start gap-3">
+                                    <img :src="item.resolved_url || '{{ asset('assets/images/logo.png') }}'"
+                                         onerror="this.onerror=null; this.src='{{ asset('assets/images/logo.png') }}';"
+                                         class="w-12 h-14 object-cover border border-neutral-200 bg-white rounded-xs shrink-0">
+                                    <div class="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                        <div class="sm:col-span-5">
+                                            <label class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Product Name *</label>
+                                            <input type="text" :name="`items[${idx}][product_name]`" x-model="item.product_name" required
+                                                   class="w-full text-xs px-2.5 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black">
+                                        </div>
+                                        <div class="sm:col-span-3">
+                                            <label class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Variant / Color</label>
+                                            <input type="text" :name="`items[${idx}][variant_name]`" x-model="item.variant_name" placeholder="Default"
+                                                   class="w-full text-xs px-2.5 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Price (৳) *</label>
+                                            <input type="number" step="0.01" min="0" :name="`items[${idx}][price]`" x-model="item.price" required
+                                                   class="w-full text-xs px-2.5 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black font-bold">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Qty *</label>
+                                            <div class="flex items-center gap-1">
+                                                <input type="number" min="1" :name="`items[${idx}][quantity]`" x-model="item.quantity" required
+                                                       class="w-full text-xs px-2.5 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black font-bold">
+                                                <button type="button" x-show="items.length > 1" @click="removeItem(idx)"
+                                                        title="Remove item"
+                                                        class="px-2 py-2 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded-xs transition cursor-pointer">
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                            <span class="font-extrabold text-neutral-900 text-sm">
-                                ৳ {{ number_format($item->total, 0) }}
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
+                        </template>
 
-                <!-- Totals -->
-                <div class="p-6 bg-neutral-50 border-t border-neutral-200 space-y-2 text-xs">
-                    <div class="flex justify-between text-neutral-600">
-                        <span>Items Subtotal:</span>
-                        <span class="font-bold text-neutral-900">৳ {{ number_format($order->subtotal, 0) }}</span>
-                    </div>
-                    <div class="flex justify-between text-neutral-600">
-                        <span>Delivery Fee:</span>
-                        <span class="font-bold text-neutral-900">৳ {{ number_format($order->delivery_charge, 0) }}</span>
-                    </div>
-                    @if($order->discount > 0)
-                        <div class="flex justify-between text-green-700">
-                            <span>Discount:</span>
-                            <span class="font-bold">- ৳ {{ number_format($order->discount, 0) }}</span>
+                        <!-- Add Product Row -->
+                        <div class="p-3.5 bg-blue-50/50 border border-dashed border-blue-300 rounded-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs">
+                            <select x-model="selectedProductId" class="flex-1 text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black">
+                                <option value="">-- Add another product to this order --</option>
+                                <template x-for="p in catalog" :key="p.id">
+                                    <option :value="p.id" x-text="p.title + ' (৳ ' + Math.round(p.price) + ')'"></option>
+                                </template>
+                            </select>
+                            <button type="button" @click="addSelectedProduct()"
+                                    class="px-4 py-2 bg-neutral-800 hover:bg-black text-white font-bold uppercase tracking-wider rounded-xs shrink-0 cursor-pointer">
+                                + Add Product
+                            </button>
                         </div>
-                    @endif
-                    <div class="flex justify-between text-base font-extrabold text-neutral-950 pt-3 border-t border-neutral-200">
-                        <span>Total Due:</span>
-                        <span>৳ {{ number_format($order->total, 0) }}</span>
+
+                        <!-- Delivery Fee & Discount -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-neutral-200">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Delivery Fee (৳) *</label>
+                                <input type="number" step="0.01" min="0" name="delivery_charge" x-model="deliveryCharge" required
+                                       class="w-full text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Discount (৳)</label>
+                                <input type="number" step="0.01" min="0" name="discount" x-model="discount"
+                                       class="w-full text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs focus:outline-none focus:border-black font-bold">
+                            </div>
+                        </div>
                     </div>
-                </div>
+
+                    <div class="p-6 bg-neutral-50 border-t border-neutral-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 text-xs">
+                        <div>
+                            <span class="text-neutral-500">Updated Subtotal: <strong class="text-neutral-900" x-text="'৳ ' + Math.round(calcSubtotal)"></strong></span>
+                            <span class="mx-2 text-neutral-300">|</span>
+                            <span class="text-sm font-extrabold text-neutral-950">New Total Due: <span x-text="'৳ ' + Math.round(calcTotal)"></span></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" @click="editing = false" class="px-4 py-2.5 border border-neutral-300 text-neutral-700 font-bold uppercase rounded-xs hover:bg-neutral-100 cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="submit" class="px-5 py-2.5 bg-[#1c1c1c] hover:bg-black text-white font-bold uppercase tracking-wider rounded-xs shadow-xs cursor-pointer">
+                                Save Order Items &amp; Totals
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
 
             <!-- Customer Notes -->
@@ -321,43 +466,115 @@
                 @endif
             </div>
 
-            <!-- Customer Details Box -->
-            <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs p-6 space-y-4 text-xs">
-                <h3 class="font-bold uppercase tracking-wider text-neutral-900 font-sans pb-3 border-b border-neutral-200">
-                    CUSTOMER DETAILS
-                </h3>
-
-                <div>
-                    <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Customer Name</span>
-                    <p class="font-bold text-neutral-900 text-sm mt-0.5">{{ $order->customer_name }}</p>
+            <!-- Customer Details Box + Inline Info Editor -->
+            <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs p-6 space-y-4 text-xs"
+                 x-data="{ editingCustomer: false }">
+                <div class="flex items-center justify-between pb-3 border-b border-neutral-200">
+                    <h3 class="font-bold uppercase tracking-wider text-neutral-900 font-sans">
+                        CUSTOMER DETAILS
+                    </h3>
+                    <button type="button" @click="editingCustomer = !editingCustomer"
+                            class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border border-neutral-300 hover:border-black rounded-xs transition cursor-pointer"
+                            :class="editingCustomer ? 'bg-neutral-900 text-white border-black' : 'bg-white text-neutral-800'">
+                        <span x-text="editingCustomer ? 'Cancel' : '✏️ Edit Info'"></span>
+                    </button>
                 </div>
 
-                <div>
-                    <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Contact Phone</span>
-                    <a href="tel:{{ $order->customer_phone }}" class="font-bold text-blue-600 hover:underline">
-                        {{ $order->customer_phone }}
-                    </a>
-                </div>
-
-                @if($order->customer_email)
+                <!-- Read Mode -->
+                <div x-show="!editingCustomer" class="space-y-4">
                     <div>
-                        <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Email</span>
-                        <p class="text-neutral-700">{{ $order->customer_email }}</p>
+                        <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Customer Name</span>
+                        <p class="font-bold text-neutral-900 text-sm mt-0.5">{{ $order->customer_name }}</p>
                     </div>
-                @endif
 
-                <div>
-                    <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Shipping Address</span>
-                    <p class="text-neutral-800 font-medium leading-relaxed mt-0.5">{{ $order->delivery_address }}</p>
-                    <span class="inline-block px-2 py-0.5 bg-neutral-100 text-neutral-700 font-bold uppercase text-[10px] rounded-xs mt-1">
-                        {{ $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka' }}
-                    </span>
+                    <div>
+                        <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Contact Phone</span>
+                        <a href="tel:{{ $order->customer_phone }}" class="font-bold text-blue-600 hover:underline">
+                            {{ $order->customer_phone }}
+                        </a>
+                    </div>
+
+                    @if($order->customer_email)
+                        <div>
+                            <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Email</span>
+                            <p class="text-neutral-700">{{ $order->customer_email }}</p>
+                        </div>
+                    @endif
+
+                    <div>
+                        <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Shipping Address</span>
+                        <p class="text-neutral-800 font-medium leading-relaxed mt-0.5">{{ $order->delivery_address }}</p>
+                        <span class="inline-block px-2 py-0.5 bg-neutral-100 text-neutral-700 font-bold uppercase text-[10px] rounded-xs mt-1">
+                            {{ $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka' }}
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Payment Method</span>
+                        <p class="font-semibold text-neutral-800 uppercase">{{ str_replace('_', ' ', $order->payment_method) }}</p>
+                    </div>
                 </div>
 
-                <div>
-                    <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">Payment Method</span>
-                    <p class="font-semibold text-neutral-800 uppercase">{{ str_replace('_', ' ', $order->payment_method) }}</p>
-                </div>
+                <!-- Edit Customer Form -->
+                <form x-show="editingCustomer" x-cloak action="{{ route('admin.orders.update-customer', $order->id) }}" method="POST" class="space-y-3">
+                    @csrf
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Customer Name *</label>
+                        <input type="text" name="customer_name" value="{{ old('customer_name', $order->customer_name) }}" required
+                               class="w-full text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Contact Phone *</label>
+                        <input type="text" name="customer_phone" value="{{ old('customer_phone', $order->customer_phone) }}" required
+                               class="w-full text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Email</label>
+                        <input type="email" name="customer_email" value="{{ old('customer_email', $order->customer_email) }}"
+                               class="w-full text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Shipping Address *</label>
+                        <textarea name="delivery_address" rows="3" required
+                                  class="w-full text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black">{{ old('delivery_address', $order->delivery_address) }}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Delivery Zone *</label>
+                            <select name="city_zone" class="w-full text-xs px-2.5 py-2 border border-neutral-300 rounded-xs bg-white focus:outline-none focus:border-black">
+                                <option value="inside_dhaka" {{ $order->city_zone === 'inside_dhaka' ? 'selected' : '' }}>Inside Dhaka</option>
+                                <option value="outside_dhaka" {{ $order->city_zone === 'outside_dhaka' ? 'selected' : '' }}>Outside Dhaka</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Payment Method</label>
+                            <select name="payment_method" class="w-full text-xs px-2.5 py-2 border border-neutral-300 rounded-xs bg-white focus:outline-none focus:border-black">
+                                <option value="cash_on_delivery" {{ $order->payment_method === 'cash_on_delivery' ? 'selected' : '' }}>Cash on Delivery</option>
+                                <option value="bkash" {{ $order->payment_method === 'bkash' ? 'selected' : '' }}>bKash</option>
+                                <option value="nagad" {{ $order->payment_method === 'nagad' ? 'selected' : '' }}>Nagad</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2 text-[11px] text-neutral-700 cursor-pointer pt-1">
+                        <input type="checkbox" name="sync_zone_delivery_charge" value="1" class="rounded-xs text-black">
+                        <span>Auto-update delivery fee to match zone rate</span>
+                    </label>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Delivery Instructions / Note</label>
+                        <textarea name="notes" rows="2"
+                                  class="w-full text-xs px-3 py-2 border border-neutral-300 rounded-xs focus:outline-none focus:border-black">{{ old('notes', $order->notes) }}</textarea>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 bg-[#1c1c1c] hover:bg-black text-white font-bold uppercase tracking-wider rounded-xs transition cursor-pointer">
+                        Save Customer Info
+                    </button>
+                </form>
             </div>
 
         </div>

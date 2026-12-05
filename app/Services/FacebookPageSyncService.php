@@ -395,6 +395,14 @@ class FacebookPageSyncService
             'is_active' => $isActive,
         ]);
 
+        $seoDefaults = app(SeoService::class)->generateProductSeoDefaults($product);
+        $product->update([
+            'focus_keyword' => $seoDefaults['focus_keyword'],
+            'meta_title' => $seoDefaults['meta_title'],
+            'meta_description' => $seoDefaults['meta_description'],
+            'meta_keywords' => $seoDefaults['meta_keywords'],
+        ]);
+
         // Attach gallery images
         $sort = 1;
         foreach ($galleryImages as $gImg) {

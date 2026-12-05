@@ -84,7 +84,7 @@
                     🚚 RETURN SHIPPING COSTS
                 </h2>
                 <p>
-                    If you received an incorrect color, damaged parcel, or wrong item, <strong>The Patchee BD covers 100% of return shipping costs</strong>. If you wish to exchange due to personal preference (e.g. you prefer another color), standard return courier fees (৳60 Dhaka / ৳120 Outside) apply.
+                    If you received an incorrect color, damaged parcel, or wrong item, <strong>Moutoshi Handbag covers 100% of return shipping costs</strong>. If you wish to exchange due to personal preference (e.g. you prefer another color), standard return courier fees (৳80 Dhaka / ৳130 Outside) apply.
                 </p>
             </div>
 

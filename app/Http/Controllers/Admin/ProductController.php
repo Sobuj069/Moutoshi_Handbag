@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use App\Services\FacebookPageSyncService;
 use App\Services\ProductAiImportService;
 use Illuminate\Http\Request;
@@ -58,6 +59,7 @@ class ProductController extends Controller
     public function create()
     {
         $categories = Category::orderBy('name')->get();
+
         return view('admin.products.create', compact('categories'));
     }
 
@@ -94,10 +96,10 @@ class ProductController extends Controller
     public function facebookSync(Request $request, FacebookPageSyncService $fbService)
     {
         if ($request->filled('fb_default_status') && in_array($request->fb_default_status, ['active', 'draft'], true)) {
-            \App\Models\Setting::set('fb_default_status', $request->fb_default_status);
+            Setting::set('fb_default_status', $request->fb_default_status);
         }
         if ($request->filled('fb_filter_mode') && in_array($request->fb_filter_mode, ['product_only', 'all_posts'], true)) {
-            \App\Models\Setting::set('fb_filter_mode', $request->fb_filter_mode);
+            Setting::set('fb_filter_mode', $request->fb_filter_mode);
         }
 
         $limit = (int) $request->input('limit', 10);
@@ -132,29 +134,38 @@ class ProductController extends Controller
             'description' => 'nullable|string',
             'gallery_images' => 'nullable|array',
             'gallery_images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'slug' => 'nullable|string|max:255',
+            'focus_keyword' => 'nullable|string|max:120',
+            'meta_title' => 'nullable|string|max:160',
+            'meta_description' => 'nullable|string|max:320',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
-        $slug = Str::slug($request->title);
-        $count = Product::where('slug', 'like', "{$slug}%")->count();
-        if ($count > 0) {
-            $slug = "{$slug}-" . ($count + 1);
+        $baseSlug = Str::slug($request->filled('slug') ? $request->slug : $request->title);
+        if ($baseSlug === '') {
+            $baseSlug = 'product-'.Str::lower(Str::random(6));
+        }
+        $slug = $baseSlug;
+        $count = Product::where('slug', 'like', "{$baseSlug}%")->count();
+        if ($count > 0 && Product::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-".($count + 1);
         }
 
         $imagePath = $request->primary_image;
         if ($request->hasFile('image_file')) {
             $imagePath = $request->file('image_file')->store('products', 'public');
             $uploadsDir = public_path('uploads/products');
-            if (!is_dir($uploadsDir)) {
+            if (! is_dir($uploadsDir)) {
                 @mkdir($uploadsDir, 0755, true);
             }
-            @copy(storage_path('app/public/' . $imagePath), $uploadsDir . '/' . basename($imagePath));
+            @copy(storage_path('app/public/'.$imagePath), $uploadsDir.'/'.basename($imagePath));
 
-            if (!is_link(public_path('storage'))) {
+            if (! is_link(public_path('storage'))) {
                 $storagePubDir = public_path('storage/products');
-                if (!is_dir($storagePubDir)) {
+                if (! is_dir($storagePubDir)) {
                     @mkdir($storagePubDir, 0755, true);
                 }
-                @copy(storage_path('app/public/' . $imagePath), $storagePubDir . '/' . basename($imagePath));
+                @copy(storage_path('app/public/'.$imagePath), $storagePubDir.'/'.basename($imagePath));
             }
         } elseif ($request->filled('ai_downloaded_image')) {
             $imagePath = $request->ai_downloaded_image;
@@ -164,7 +175,7 @@ class ProductController extends Controller
             'title' => $request->title,
             'slug' => $slug,
             'category_id' => $request->category_id,
-            'sku' => $request->sku ?? ('MH-PROD-' . strtoupper(Str::random(4))),
+            'sku' => $request->sku ?? ('MH-PROD-'.strtoupper(Str::random(4))),
             'price' => $request->price,
             'compare_at_price' => $request->compare_at_price,
             'stock' => $request->stock,
@@ -175,6 +186,10 @@ class ProductController extends Controller
             'is_sale' => $request->boolean('is_sale'),
             'is_new' => $request->boolean('is_new'),
             'is_active' => $request->boolean('is_active', true),
+            'focus_keyword' => $request->input('focus_keyword'),
+            'meta_title' => $request->input('meta_title'),
+            'meta_description' => $request->input('meta_description'),
+            'meta_keywords' => $request->input('meta_keywords'),
         ]);
 
         // Process manually uploaded gallery images
@@ -184,17 +199,17 @@ class ProductController extends Controller
                 if ($file && $file->isValid()) {
                     $gPath = $file->store('products', 'public');
                     $uploadsDir = public_path('uploads/products');
-                    if (!is_dir($uploadsDir)) {
+                    if (! is_dir($uploadsDir)) {
                         @mkdir($uploadsDir, 0755, true);
                     }
-                    @copy(storage_path('app/public/' . $gPath), $uploadsDir . '/' . basename($gPath));
+                    @copy(storage_path('app/public/'.$gPath), $uploadsDir.'/'.basename($gPath));
 
-                    if (!is_link(public_path('storage'))) {
+                    if (! is_link(public_path('storage'))) {
                         $storagePubDir = public_path('storage/products');
-                        if (!is_dir($storagePubDir)) {
+                        if (! is_dir($storagePubDir)) {
                             @mkdir($storagePubDir, 0755, true);
                         }
-                        @copy(storage_path('app/public/' . $gPath), $storagePubDir . '/' . basename($gPath));
+                        @copy(storage_path('app/public/'.$gPath), $storagePubDir.'/'.basename($gPath));
                     }
 
                     ProductImage::create([
@@ -247,6 +262,7 @@ class ProductController extends Controller
     {
         $categories = Category::orderBy('name')->get();
         $product->load(['variants', 'images']);
+
         return view('admin.products.edit', compact('product', 'categories'));
     }
 
@@ -265,30 +281,47 @@ class ProductController extends Controller
             'description' => 'nullable|string',
             'gallery_images' => 'nullable|array',
             'gallery_images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'slug' => 'nullable|string|max:255',
+            'focus_keyword' => 'nullable|string|max:120',
+            'meta_title' => 'nullable|string|max:160',
+            'meta_description' => 'nullable|string|max:320',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
         $imagePath = $product->primary_image;
         if ($request->hasFile('image_file')) {
             $imagePath = $request->file('image_file')->store('products', 'public');
             $uploadsDir = public_path('uploads/products');
-            if (!is_dir($uploadsDir)) {
+            if (! is_dir($uploadsDir)) {
                 @mkdir($uploadsDir, 0755, true);
             }
-            @copy(storage_path('app/public/' . $imagePath), $uploadsDir . '/' . basename($imagePath));
+            @copy(storage_path('app/public/'.$imagePath), $uploadsDir.'/'.basename($imagePath));
 
-            if (!is_link(public_path('storage'))) {
+            if (! is_link(public_path('storage'))) {
                 $storagePubDir = public_path('storage/products');
-                if (!is_dir($storagePubDir)) {
+                if (! is_dir($storagePubDir)) {
                     @mkdir($storagePubDir, 0755, true);
                 }
-                @copy(storage_path('app/public/' . $imagePath), $storagePubDir . '/' . basename($imagePath));
+                @copy(storage_path('app/public/'.$imagePath), $storagePubDir.'/'.basename($imagePath));
             }
         } elseif ($request->filled('primary_image')) {
             $imagePath = $request->primary_image;
         }
 
+        $slug = $product->slug;
+        if ($request->filled('slug')) {
+            $candidateSlug = Str::slug($request->slug);
+            if ($candidateSlug !== '' && $candidateSlug !== $product->slug) {
+                if (Product::where('slug', $candidateSlug)->where('id', '!=', $product->id)->exists()) {
+                    $candidateSlug .= '-'.$product->id;
+                }
+                $slug = $candidateSlug;
+            }
+        }
+
         $product->update([
             'title' => $request->title,
+            'slug' => $slug,
             'category_id' => $request->category_id,
             'sku' => $request->sku,
             'price' => $request->price,
@@ -301,6 +334,10 @@ class ProductController extends Controller
             'is_sale' => $request->boolean('is_sale'),
             'is_new' => $request->boolean('is_new'),
             'is_active' => $request->boolean('is_active'),
+            'focus_keyword' => $request->input('focus_keyword'),
+            'meta_title' => $request->input('meta_title'),
+            'meta_description' => $request->input('meta_description'),
+            'meta_keywords' => $request->input('meta_keywords'),
         ]);
 
         // Process deletion of requested gallery images
@@ -314,9 +351,9 @@ class ProductController extends Controller
                 ->get();
 
             foreach ($imagesToDelete as $delImg) {
-                @unlink(storage_path('app/public/' . $delImg->image_url));
-                @unlink(public_path('uploads/' . $delImg->image_url));
-                @unlink(public_path('storage/' . $delImg->image_url));
+                @unlink(storage_path('app/public/'.$delImg->image_url));
+                @unlink(public_path('uploads/'.$delImg->image_url));
+                @unlink(public_path('storage/'.$delImg->image_url));
                 $delImg->delete();
             }
         }
@@ -328,17 +365,17 @@ class ProductController extends Controller
                 if ($file && $file->isValid()) {
                     $gPath = $file->store('products', 'public');
                     $uploadsDir = public_path('uploads/products');
-                    if (!is_dir($uploadsDir)) {
+                    if (! is_dir($uploadsDir)) {
                         @mkdir($uploadsDir, 0755, true);
                     }
-                    @copy(storage_path('app/public/' . $gPath), $uploadsDir . '/' . basename($gPath));
+                    @copy(storage_path('app/public/'.$gPath), $uploadsDir.'/'.basename($gPath));
 
-                    if (!is_link(public_path('storage'))) {
+                    if (! is_link(public_path('storage'))) {
                         $storagePubDir = public_path('storage/products');
-                        if (!is_dir($storagePubDir)) {
+                        if (! is_dir($storagePubDir)) {
                             @mkdir($storagePubDir, 0755, true);
                         }
-                        @copy(storage_path('app/public/' . $gPath), $storagePubDir . '/' . basename($gPath));
+                        @copy(storage_path('app/public/'.$gPath), $storagePubDir.'/'.basename($gPath));
                     }
 
                     ProductImage::create([
@@ -371,9 +408,9 @@ class ProductController extends Controller
 
     public function deleteGalleryImage(ProductImage $image)
     {
-        @unlink(storage_path('app/public/' . $image->image_url));
-        @unlink(public_path('uploads/' . $image->image_url));
-        @unlink(public_path('storage/' . $image->image_url));
+        @unlink(storage_path('app/public/'.$image->image_url));
+        @unlink(public_path('uploads/'.$image->image_url));
+        @unlink(public_path('storage/'.$image->image_url));
         $image->delete();
 
         return response()->json([
@@ -411,6 +448,7 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         $product->delete();
+
         return redirect()->route('admin.products.index')->with('success', 'Product deleted successfully.');
     }
 }

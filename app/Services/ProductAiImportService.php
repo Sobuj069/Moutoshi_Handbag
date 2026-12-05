@@ -111,6 +111,10 @@ class ProductAiImportService
                 'is_sale' => true,
                 'is_new' => true,
                 'is_active' => true,
+                'focus_keyword' => $aiData['focus_keyword'] ?? Str::lower($aiData['title'] ?? 'canvas tote bag bangladesh'),
+                'meta_title' => $aiData['meta_title'] ?? null,
+                'meta_description' => $aiData['meta_description'] ?? null,
+                'meta_keywords' => $aiData['meta_keywords'] ?? 'tote bag, canvas tote bag bangladesh, ladies handbag bd, moutoshi handbag',
             ],
         ];
     }
@@ -266,7 +270,21 @@ class ProductAiImportService
             'is_sale' => !empty($data['is_sale']),
             'is_new' => !empty($data['is_new']),
             'is_active' => $data['is_active'] ?? true,
+            'focus_keyword' => $data['focus_keyword'] ?? null,
+            'meta_title' => $data['meta_title'] ?? null,
+            'meta_description' => $data['meta_description'] ?? null,
+            'meta_keywords' => $data['meta_keywords'] ?? null,
         ]);
+
+        if (empty($product->meta_title) || empty($product->meta_description)) {
+            $seoDefaults = app(SeoService::class)->generateProductSeoDefaults($product);
+            $product->update([
+                'focus_keyword' => $product->focus_keyword ?: $seoDefaults['focus_keyword'],
+                'meta_title' => $product->meta_title ?: $seoDefaults['meta_title'],
+                'meta_description' => $product->meta_description ?: $seoDefaults['meta_description'],
+                'meta_keywords' => $product->meta_keywords ?: $seoDefaults['meta_keywords'],
+            ]);
+        }
 
         // Attach gallery images
         if (!empty($data['gallery_images']) && is_array($data['gallery_images'])) {
@@ -652,6 +670,11 @@ Generate a high-converting, professional e-commerce product entry.
 - Variants: 2 to 4 comma-separated stylish color names (e.g. 'Off-White, Olive Green, Classic Black').
 - Short Description: 1 to 2 engaging sentences highlighting style and practicality.
 - Description: Detailed, structured product copy with features, materials (heavy-duty canvas, metal zippers), pocket compartments, and styling tips.
+- SEO Fields (for Google Bangladesh ranking on tote bag & handbag searches):
+  - focus_keyword: Primary Bangladesh search keyword (e.g. 'embroidered canvas tote bag bangladesh').
+  - meta_title: Under 65 chars including product type and 'Moutoshi Handbag BD'.
+  - meta_description: Under 155 chars including price in BDT, key material, and Cash on Delivery across Bangladesh.
+  - meta_keywords: Comma-separated keywords including 'tote bag', 'tote bag bangladesh', category, and product style.
 
 Return ONLY a valid JSON object matching this exact schema:
 {
@@ -663,7 +686,11 @@ Return ONLY a valid JSON object matching this exact schema:
   \"brand\": \"String\",
   \"variants\": \"String\",
   \"short_description\": \"String\",
-  \"description\": \"String\"
+  \"description\": \"String\",
+  \"focus_keyword\": \"String\",
+  \"meta_title\": \"String\",
+  \"meta_description\": \"String\",
+  \"meta_keywords\": \"String\"
 }";
 
         $json = $this->callGeminiJson($prompt, 0.4);

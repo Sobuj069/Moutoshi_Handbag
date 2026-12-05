@@ -28,6 +28,10 @@ class Product extends Model
         'is_sale',
         'is_new',
         'is_active',
+        'meta_title',
+        'meta_description',
+        'meta_keywords',
+        'focus_keyword',
     ];
 
     protected $casts = [
@@ -60,6 +64,7 @@ class Product extends Model
         if ($this->compare_at_price && $this->compare_at_price > $this->price) {
             return (int) round((($this->compare_at_price - $this->price) / $this->compare_at_price) * 100);
         }
+
         return 0;
     }
 
@@ -70,12 +75,12 @@ class Product extends Model
 
     public function getFormattedPriceAttribute(): string
     {
-        return '৳ ' . number_format($this->price, 0);
+        return '৳ '.number_format($this->price, 0);
     }
 
     public function getFormattedComparePriceAttribute(): ?string
     {
-        return $this->compare_at_price ? '৳ ' . number_format($this->compare_at_price, 0) : null;
+        return $this->compare_at_price ? '৳ '.number_format($this->compare_at_price, 0) : null;
     }
 
     public function getPrimaryImageUrlAttribute(): string
@@ -96,15 +101,15 @@ class Product extends Model
             }
 
             // Direct check in public/uploads/
-            if (file_exists(public_path('uploads/' . $img))) {
-                return asset('uploads/' . $img);
+            if (file_exists(public_path('uploads/'.$img))) {
+                return asset('uploads/'.$img);
             }
 
             if (str_starts_with($img, 'storage/')) {
                 return asset($img);
             }
 
-            return asset('storage/' . ltrim($img, '/'));
+            return asset('storage/'.ltrim($img, '/'));
         }
 
         return asset('assets/images/logo.png');

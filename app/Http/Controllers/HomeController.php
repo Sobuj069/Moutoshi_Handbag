@@ -6,19 +6,22 @@ use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Setting;
-use Illuminate\Http\Request;
+use App\Services\SeoService;
+use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function index()
+    public function __construct(protected SeoService $seoService) {}
+
+    public function index(): View
     {
         $banners = Banner::where('is_active', true)->orderBy('sort_order')->get();
         $categories = Category::where('is_featured', true)->orderBy('sort_order')->get();
-        
+
         // Just Landed / New Arrivals
         $justLanded = Product::where('is_active', true)
             ->where('is_new', true)
-            ->with(['variants', 'images'])
+            ->with(['variants', 'images', 'category'])
             ->latest()
             ->take(8)
             ->get();
@@ -26,14 +29,14 @@ class HomeController extends Controller
         // Best Sellers / Featured
         $featuredProducts = Product::where('is_active', true)
             ->where('is_featured', true)
-            ->with(['variants', 'images'])
+            ->with(['variants', 'images', 'category'])
             ->take(8)
             ->get();
 
         // Sale Products
         $saleProducts = Product::where('is_active', true)
             ->where('is_sale', true)
-            ->with(['variants', 'images'])
+            ->with(['variants', 'images', 'category'])
             ->take(8)
             ->get();
 
@@ -43,13 +46,19 @@ class HomeController extends Controller
             Setting::get('announcement_3', 'Cash On Delivery Available All Over Bangladesh 🇧🇩'),
         ];
 
+        $seo = $this->seoService->forHome(
+            $featuredProducts->merge($justLanded)->unique('id'),
+            $categories
+        );
+
         return view('pages.home', compact(
             'banners',
             'categories',
             'justLanded',
             'featuredProducts',
             'saleProducts',
-            'announcements'
+            'announcements',
+            'seo'
         ));
     }
 }

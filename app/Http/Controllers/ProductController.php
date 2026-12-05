@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use Illuminate\Http\Request;
+use App\Services\SeoService;
+use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function show(string $slug)
+    public function __construct(protected SeoService $seoService) {}
+
+    public function show(string $slug): View
     {
         $product = Product::where('slug', $slug)
             ->where('is_active', true)
@@ -17,17 +20,20 @@ class ProductController extends Controller
         $relatedProducts = Product::where('is_active', true)
             ->where('id', '!=', $product->id)
             ->where('category_id', $product->category_id)
-            ->with(['variants', 'images'])
+            ->with(['variants', 'images', 'category'])
             ->take(4)
             ->get();
 
         if ($relatedProducts->isEmpty()) {
             $relatedProducts = Product::where('is_active', true)
                 ->where('id', '!=', $product->id)
+                ->with(['variants', 'images', 'category'])
                 ->take(4)
                 ->get();
         }
 
-        return view('pages.product', compact('product', 'relatedProducts'));
+        $seo = $this->seoService->forProduct($product);
+
+        return view('pages.product', compact('product', 'relatedProducts', 'seo'));
     }
 }

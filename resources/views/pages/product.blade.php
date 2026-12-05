@@ -1,12 +1,9 @@
 @extends('layouts.app')
 
-@section('title', $product->title . ' | Moutoshi Handbag BD')
-@section('meta_description', $product->short_description ?? $product->title)
-
 @section('content')
 
     <!-- Breadcrumb -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs font-medium tracking-wider uppercase text-neutral-500">
+    <nav aria-label="Breadcrumb" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs font-medium tracking-wider uppercase text-neutral-500">
         <a href="{{ route('home') }}" class="hover:text-black">Home</a>
         <span class="mx-2">/</span>
         @if($product->category)
@@ -14,7 +11,7 @@
             <span class="mx-2">/</span>
         @endif
         <span class="text-neutral-900 truncate">{{ $product->title }}</span>
-    </div>
+    </nav>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16" 

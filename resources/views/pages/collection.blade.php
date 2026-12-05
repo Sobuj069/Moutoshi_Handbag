@@ -1,12 +1,19 @@
 @extends('layouts.app')
 
-@section('title', ($currentCategory ? $currentCategory->name : 'All Collections') . ' | Moutoshi Handbag BD')
-
 @section('content')
 
     <!-- Collection Header Banner -->
     <div class="bg-[#faf8f5] py-12 sm:py-16 border-b border-neutral-200 text-center">
         <div class="max-w-4xl mx-auto px-4">
+            <nav aria-label="Breadcrumb" class="mb-3 text-[11px] font-medium tracking-wider uppercase text-neutral-500">
+                <a href="{{ route('home') }}" class="hover:text-black">Home</a>
+                <span class="mx-2">/</span>
+                <a href="{{ route('shop.index', 'all') }}" class="hover:text-black">Collections</a>
+                @if($currentCategory)
+                    <span class="mx-2">/</span>
+                    <span class="text-neutral-900">{{ $currentCategory->name }}</span>
+                @endif
+            </nav>
             <span class="text-[11px] font-bold tracking-[0.25em] uppercase text-[#c9a66b] block mb-2">
                 COLLECTION
             </span>

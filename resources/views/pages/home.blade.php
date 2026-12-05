@@ -1,11 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'Moutoshi Handbag | Handbag Haven Bangladesh')
-@section('meta_description', 'Discover your style at Handbag Haven! Premium canvas tote bags, college varsity bags, and stylish handbags from Moutoshi Handbag.')
-
 @section('content')
 
     <!-- 1. HERO SLIDESHOW CAROUSEL -->
+    @php $firstSlide = $banners->first(); @endphp
     <section x-data="{
         currentSlide: 0,
         slides: {{ json_encode($banners) }},
@@ -24,9 +22,50 @@
             this.currentSlide = (this.currentSlide - 1 + this.slides.length) % this.slides.length;
         }
     }" class="relative w-full overflow-hidden bg-neutral-900 text-white min-h-[420px] sm:min-h-[550px] lg:min-h-[680px] flex items-center">
-        
+
+        @if($firstSlide)
+            <!-- Server-rendered First Slide for Immediate LCP & SEO H1 -->
+            <div x-show="currentSlide === 0"
+                 class="absolute inset-0 w-full h-full">
+                <img src="{{ $firstSlide->image_url }}"
+                     alt="{{ $firstSlide->title ?? 'Moutoshi Handbag — Premium Tote Bags & Ladies Handbags Bangladesh' }}"
+                     fetchpriority="high"
+                     class="w-full h-full object-cover object-center brightness-75">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30 flex items-center justify-center text-center p-6">
+                    <div class="max-w-3xl space-y-4">
+                        @if($firstSlide->badge)
+                            <span class="inline-block bg-[#c9a66b] text-white text-[11px] font-bold tracking-[0.25em] uppercase px-4 py-1.5 shadow-sm">
+                                {{ $firstSlide->badge }}
+                            </span>
+                        @endif
+                        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[0.15em] text-white font-sans leading-tight">
+                            {{ $firstSlide->title }}
+                        </h1>
+                        @if($firstSlide->subtitle)
+                            <p class="text-sm sm:text-base text-neutral-200 tracking-wide font-light max-w-xl mx-auto">
+                                {{ $firstSlide->subtitle }}
+                            </p>
+                        @endif
+                        <div class="pt-4">
+                            <a href="{{ $firstSlide->button_url ?: route('shop.index', 'all') }}"
+                               class="inline-block bg-white text-[#1c1c1c] text-xs font-bold tracking-[0.2em] uppercase py-3.5 px-8 hover:bg-[#c9a66b] hover:text-white transition duration-300 shadow-lg">
+                                {{ $firstSlide->button_text ?: 'SHOP NOW' }}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @else
+            <div class="relative z-10 w-full text-center p-6">
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[0.15em] text-white font-sans leading-tight">
+                    Moutoshi Handbag — Tote Bags &amp; Handbags Bangladesh
+                </h1>
+            </div>
+        @endif
+
         <template x-for="(slide, index) in slides" :key="slide.id">
-            <div x-show="currentSlide === index" 
+            <div x-show="index > 0 && currentSlide === index"
+                 x-cloak
                  x-transition:enter="transition ease-out duration-700 transform"
                  x-transition:enter-start="opacity-0 scale-105"
                  x-transition:enter-end="opacity-100 scale-100"
@@ -37,7 +76,8 @@
                 
                 <!-- Background Image -->
                 <img :src="slide.image_url" 
-                     :alt="slide.title" 
+                     :alt="slide.title || 'Moutoshi Handbag Collection'" 
+                     loading="lazy"
                      class="w-full h-full object-cover object-center brightness-75">
                 
                 <!-- Overlay Gradient -->
@@ -48,9 +88,9 @@
                               class="inline-block bg-[#c9a66b] text-white text-[11px] font-bold tracking-[0.25em] uppercase px-4 py-1.5 shadow-sm">
                         </span>
                         
-                        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[0.15em] text-white font-sans leading-tight"
+                        <h2 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-[0.15em] text-white font-sans leading-tight"
                             x-text="slide.title">
-                        </h1>
+                        </h2>
                         
                         <p class="text-sm sm:text-base text-neutral-200 tracking-wide font-light max-w-xl mx-auto"
                            x-text="slide.subtitle">
@@ -120,8 +160,9 @@
             @foreach($categories as $cat)
                 <a href="{{ route('shop.index', $cat->slug) }}" class="group block">
                     <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full overflow-hidden border-2 border-neutral-200 group-hover:border-[#c9a66b] transition-all duration-300 shadow-sm p-0.5">
-                        <img src="{{ $cat->image ?? 'https://thepatchee.com/cdn/shop/files/d0783770-4668-4b3e-a3b5-2bbc89c2869f.jpg?v=1776151580&width=200' }}" 
-                             alt="{{ $cat->name }}" 
+                        <img src="{{ $cat->image_url }}" 
+                             alt="{{ $cat->name }} — Moutoshi Handbag Bangladesh" 
+                             loading="lazy"
                              class="w-full h-full object-cover object-center rounded-full group-hover:scale-110 transition duration-500">
                     </div>
                     <span class="mt-3 block text-xs font-semibold uppercase tracking-wider text-neutral-800 group-hover:text-[#c9a66b] transition">
@@ -410,9 +451,35 @@
                 <img src="{{ asset('assets/images/bags/moutoshi-bag-13.jpg') }}" alt="Moutoshi Hand-Carry Shopper" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
             </div>
             <div class="aspect-[3/4] overflow-hidden bg-neutral-100 group shadow-xs">
-                <img src="{{ asset('assets/images/bags/moutoshi-bag-16.jpg') }}" alt="Moutoshi Lifestyle Tote" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                <img src="{{ asset('assets/images/bags/moutoshi-bag-16.jpg') }}" alt="Moutoshi Lifestyle Tote" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
             </div>
         </div>
     </section>
+
+    <!-- 10. DYNAMIC SEO BRAND & COLLECTION GUIDE -->
+    @if(!empty($seoSettings['seo_home_intro_heading']) || !empty($seoSettings['seo_home_intro_text']))
+        <section class="bg-[#faf8f5] border-t border-neutral-200 py-12">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
+                <h2 class="text-lg sm:text-xl font-extrabold uppercase tracking-[0.12em] text-neutral-900 font-sans">
+                    {{ $seoSettings['seo_home_intro_heading'] }}
+                </h2>
+                <p class="text-xs sm:text-sm text-neutral-600 font-light leading-relaxed max-w-3xl mx-auto">
+                    {{ $seoSettings['seo_home_intro_text'] }}
+                </p>
+                <div class="pt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-wider font-semibold">
+                    @foreach($categories->take(6) as $seoCat)
+                        <a href="{{ route('shop.index', $seoCat->slug) }}"
+                           class="px-3 py-1.5 bg-white border border-neutral-200 text-neutral-700 hover:border-[#c9a66b] hover:text-[#c9a66b] transition">
+                            {{ $seoCat->name }}
+                        </a>
+                    @endforeach
+                    <a href="{{ route('blog.index') }}"
+                       class="px-3 py-1.5 bg-white border border-neutral-200 text-neutral-700 hover:border-[#c9a66b] hover:text-[#c9a66b] transition">
+                        Tote Bag Guides
+                    </a>
+                </div>
+            </div>
+        </section>
+    @endif
 
 @endsection

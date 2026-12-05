@@ -26,13 +26,13 @@
         <!-- Product Link with Primary & Secondary Image -->
         <a href="{{ route('product.show', $product->slug) }}" class="block w-full h-full relative">
             <img src="{{ $primaryImage }}" 
-                 alt="{{ $product->title }}" 
+                 alt="{{ $product->title }} — {{ $product->category?->name ?? 'Handbag' }} | Moutoshi Handbag" 
                  loading="lazy"
                  class="w-full h-full object-cover object-center transition-opacity duration-500 ease-in-out {{ $secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105' }}">
             
             @if($secondaryImage)
                 <img src="{{ $secondaryImage }}" 
-                     alt="{{ $product->title }}" 
+                     alt="{{ $product->title }} alternate view — Moutoshi Handbag" 
                      loading="lazy"
                      class="w-full h-full object-cover object-center absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-in-out group-hover:scale-105">
             @endif

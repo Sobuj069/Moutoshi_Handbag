@@ -62,7 +62,7 @@
                     <span class="text-2xl text-[#c9a66b] font-bold">01</span>
                     <h3 class="text-sm font-bold uppercase tracking-wider text-neutral-900 font-sans">BEST FROM THOUSANDS</h3>
                     <p class="text-xs text-neutral-600 font-light leading-relaxed">
-                        We reject 95% of prototypes. Only pieces that pass scratch resistance, weight distribution, and durable stitching earn the Patchee label.
+                        We reject 95% of prototypes. Only pieces that pass scratch resistance, weight distribution, and durable stitching earn the Moutoshi Handbag label.
                     </p>
                 </div>
 

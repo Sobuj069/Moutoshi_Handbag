@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Order Confirmed #' . $order->order_number . ' | Moutoshi Handbag BD')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 

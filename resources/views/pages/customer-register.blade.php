@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Register Account | Moutoshi Handbag BD')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 

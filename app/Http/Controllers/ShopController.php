@@ -4,11 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\SeoService;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ShopController extends Controller
 {
-    public function index(Request $request, ?string $categorySlug = null)
+    public function __construct(protected SeoService $seoService) {}
+
+    public function index(Request $request, ?string $categorySlug = null): View
     {
         $currentCategory = null;
         $query = Product::where('is_active', true)->with(['category', 'variants', 'images']);
@@ -21,10 +25,12 @@ class ShopController extends Controller
         // Search query
         if ($request->filled('q')) {
             $search = $request->q;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('short_description', 'like', "%{$search}%")
+                    ->orWhere('meta_keywords', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
@@ -41,6 +47,14 @@ class ShopController extends Controller
         $products = $query->paginate(12)->withQueryString();
         $categories = Category::orderBy('name')->get();
 
-        return view('pages.collection', compact('products', 'categories', 'currentCategory', 'sort'));
+        $seo = $this->seoService->forCollection(
+            $currentCategory,
+            $request->input('q'),
+            $sort,
+            (int) $request->get('page', 1),
+            $products
+        );
+
+        return view('pages.collection', compact('products', 'categories', 'currentCategory', 'sort', 'seo'));
     }
 }

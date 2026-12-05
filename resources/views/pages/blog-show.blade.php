@@ -1,18 +1,15 @@
 @extends('layouts.app')
 
-@section('title', $article['title'] . ' | The Patchee BD Journal')
-@section('meta_description', $article['excerpt'])
-
 @section('content')
 
     <!-- Breadcrumb -->
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4 text-xs font-medium tracking-wider uppercase text-neutral-500">
+    <nav aria-label="Breadcrumb" class="max-w-4xl mx-auto px-4 sm:px-6 py-4 text-xs font-medium tracking-wider uppercase text-neutral-500">
         <a href="{{ route('home') }}" class="hover:text-black">Home</a>
         <span class="mx-2">/</span>
         <a href="{{ route('blog.index') }}" class="hover:text-black">Journal</a>
         <span class="mx-2">/</span>
         <span class="text-neutral-900 truncate">{{ $article['title'] }}</span>
-    </div>
+    </nav>
 
     <article class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         <!-- Meta Header -->
@@ -24,13 +21,13 @@
                 {{ $article['title'] }}
             </h1>
             <div class="text-xs text-neutral-400 uppercase tracking-wider">
-                Published on {{ $article['date'] }} by The Patchee Studio
+                Published on {{ $article['date'] }} by Moutoshi Handbag Studio
             </div>
         </div>
 
         <!-- Featured Image -->
         <div class="aspect-[16/9] w-full bg-neutral-100 overflow-hidden shadow-lg mb-12">
-            <img src="{{ $article['image'] }}" alt="{{ $article['title'] }}" class="w-full h-full object-cover">
+            <img src="{{ app(\App\Services\SeoService::class)->absoluteAssetUrl($article['image']) }}" alt="{{ $article['title'] }}" class="w-full h-full object-cover">
         </div>
 
         <!-- Body Content -->
@@ -60,7 +57,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     @foreach($related as $rel)
                         <div class="p-4 border border-neutral-200 flex gap-4 items-center bg-[#faf8f5]">
-                            <img src="{{ $rel['image'] }}" class="w-20 h-20 object-cover shrink-0">
+                            <img src="{{ app(\App\Services\SeoService::class)->absoluteAssetUrl($rel['image']) }}" alt="{{ $rel['title'] }}" loading="lazy" class="w-20 h-20 object-cover shrink-0">
                             <div>
                                 <span class="text-[10px] text-[#c9a66b] font-bold uppercase">{{ $rel['category'] }}</span>
                                 <h4 class="text-xs font-bold uppercase text-neutral-900 line-clamp-2 mt-1">

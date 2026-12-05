@@ -1,8 +1,5 @@
 @extends('layouts.app')
 
-@section('title', 'Bag Talks & Style Stories | The Patchee BD Blog')
-@section('meta_description', 'Discover expert bag tips, fashion insights, and Patchee BD news. Stay updated with style trends and smart bag choices.')
-
 @section('content')
 
     <!-- Header Banner -->
@@ -26,7 +23,8 @@
                 <article class="bg-white border border-neutral-200 group flex flex-col justify-between overflow-hidden shadow-2xs hover:shadow-md transition duration-300">
                     <div>
                         <a href="{{ route('blog.show', $article['slug']) }}" class="block aspect-[16/10] overflow-hidden bg-neutral-100">
-                            <img src="{{ $article['image'] }}" alt="{{ $article['title'] }}" 
+                            <img src="{{ app(\App\Services\SeoService::class)->absoluteAssetUrl($article['image']) }}" alt="{{ $article['title'] }}" 
+                                 loading="lazy"
                                  class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                         </a>
                         <div class="p-6 space-y-3">

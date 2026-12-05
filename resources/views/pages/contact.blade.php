@@ -1,8 +1,5 @@
 @extends('layouts.app')
 
-@section('title', 'Contact Us | The Patchee BD')
-@section('meta_description', 'Get in touch with The Patchee BD customer support team. Reach us via phone, email, or visit us in Banani, Dhaka.')
-
 @section('content')
 
     <!-- Header Banner -->

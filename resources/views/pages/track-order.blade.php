@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Track Your Order | Moutoshi Handbag BD')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CustomerAuthController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Webhook\FacebookWebhookController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\BannerController as AdminBannerController;
+use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 
 /*
@@ -24,6 +26,9 @@ use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 | Web Storefront Routes
 |--------------------------------------------------------------------------
 */
+
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -127,6 +132,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Settings
     Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
+
+    // SEO Manager
+    Route::get('/seo', [AdminSeoController::class, 'index'])->name('seo.index');
+    Route::post('/seo', [AdminSeoController::class, 'update'])->name('seo.update');
+    Route::post('/seo/generate-missing', [AdminSeoController::class, 'generateMissing'])->name('seo.generate-missing');
+    Route::post('/seo/reset-robots', [AdminSeoController::class, 'resetRobots'])->name('seo.reset-robots');
     Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/sync-storage', [AdminSettingController::class, 'syncStorage'])->name('settings.sync-storage');
     Route::post('/settings/test-pathao', [AdminSettingController::class, 'testPathao'])->name('settings.test-pathao');

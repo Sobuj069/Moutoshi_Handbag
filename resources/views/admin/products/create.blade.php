@@ -309,6 +309,47 @@
                                   class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black"></textarea>
                     </div>
 
+                    <!-- Dynamic SEO Fields -->
+                    <div class="md:col-span-2 p-4 bg-[#faf9f7] border border-neutral-200 rounded-xs space-y-4">
+                        <div class="flex items-center justify-between border-b border-neutral-200 pb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-neutral-900">Search Engine Optimization (SEO)</span>
+                            <span class="text-[10px] text-neutral-500">Leave blank to auto-generate smart Bangladesh SEO tags</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">Custom URL Slug</label>
+                                <input type="text" name="slug" x-model="formData.slug" placeholder="auto-generated-from-title"
+                                       class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">Focus Keyword</label>
+                                <input type="text" name="focus_keyword" x-model="formData.focus_keyword" placeholder="e.g. embroidered canvas tote bag"
+                                       class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            </div>
+                            <div class="md:col-span-2">
+                                <div class="flex justify-between mb-1">
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700">SEO Meta Title</label>
+                                    <span class="text-[10px] font-mono text-neutral-500" x-text="(formData.meta_title || '').length + ' / 65'"></span>
+                                </div>
+                                <input type="text" name="meta_title" x-model="formData.meta_title" placeholder="e.g. Wildflower Canvas Tote Bag — Buy Online in Bangladesh | Moutoshi Handbag"
+                                       class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            </div>
+                            <div class="md:col-span-2">
+                                <div class="flex justify-between mb-1">
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700">SEO Meta Description</label>
+                                    <span class="text-[10px] font-mono text-neutral-500" x-text="(formData.meta_description || '').length + ' / 160'"></span>
+                                </div>
+                                <textarea name="meta_description" rows="2" x-model="formData.meta_description" placeholder="1-2 compelling sentences with product benefits, price, and Cash on Delivery..."
+                                          class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black"></textarea>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">SEO Meta Keywords</label>
+                                <input type="text" name="meta_keywords" x-model="formData.meta_keywords" placeholder="tote bag, canvas tote bag bangladesh, ladies handbag"
+                                       class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Section & Badge Cards -->
                     <div class="md:col-span-2 pt-2">
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-2">Sections & Badges (সেকশন ও ব্যাজ নির্বাচন করুন)</label>
@@ -421,6 +462,11 @@
                     gallery_images: [],
                     short_description: '{{ old("short_description", "") }}',
                     description: '{{ old("description", "") }}',
+                    slug: '{{ old("slug", "") }}',
+                    focus_keyword: '{{ old("focus_keyword", "") }}',
+                    meta_title: '{{ old("meta_title", "") }}',
+                    meta_description: '{{ old("meta_description", "") }}',
+                    meta_keywords: '{{ old("meta_keywords", "") }}',
                     is_featured: {{ old('is_featured') ? 'true' : 'false' }},
                     is_sale: {{ old('is_sale', 1) ? 'true' : 'false' }},
                     is_new: {{ old('is_new', 1) ? 'true' : 'false' }},
@@ -465,6 +511,10 @@
                             this.formData.gallery_images = d.gallery_images || [];
                             this.formData.short_description = d.short_description || '';
                             this.formData.description = d.description || '';
+                            this.formData.focus_keyword = d.focus_keyword || '';
+                            this.formData.meta_title = d.meta_title || '';
+                            this.formData.meta_description = d.meta_description || '';
+                            this.formData.meta_keywords = d.meta_keywords || '';
                             this.formData.is_featured = Boolean(d.is_featured);
                             this.formData.is_sale = Boolean(d.is_sale);
                             this.formData.is_new = Boolean(d.is_new);

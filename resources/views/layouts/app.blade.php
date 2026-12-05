@@ -1,3 +1,16 @@
+@php
+    $seoConfig = $seo ?? [];
+    $settings = $seoSettings ?? app(\App\Services\SeoService::class)->getSettings();
+    $resolvedTitle = $seoConfig['title'] ?? trim($__env->yieldContent('title', $settings['seo_home_title']));
+    $resolvedDescription = $seoConfig['description'] ?? trim($__env->yieldContent('meta_description', $settings['seo_home_description']));
+    $resolvedKeywords = $seoConfig['keywords'] ?? trim($__env->yieldContent('meta_keywords', $settings['seo_home_keywords']));
+    $resolvedRobots = $seoConfig['robots'] ?? trim($__env->yieldContent('meta_robots', 'index, follow'));
+    $resolvedCanonical = $seoConfig['canonical'] ?? trim($__env->yieldContent('canonical', url()->current()));
+    $resolvedOgType = $seoConfig['og_type'] ?? 'website';
+    $resolvedOgImage = $seoConfig['og_image'] ?? app(\App\Services\SeoService::class)->absoluteAssetUrl($settings['seo_default_og_image']);
+    $resolvedOgAlt = $seoConfig['og_image_alt'] ?? $resolvedTitle;
+    $resolvedSchemas = $seoConfig['schemas'] ?? [];
+@endphp
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
 <head>
@@ -5,14 +18,59 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Moutoshi Handbag - Handbag Haven | Premium Ladies Bags BD')</title>
-    <meta name="description" content="@yield('meta_description', 'Discover stylish tote bags, college bags, canvas totes and luxury handbags at Moutoshi Handbag BD. Handbag Haven with fast delivery across Bangladesh.')">
+    <title>{{ $resolvedTitle }}</title>
+    <meta name="description" content="{{ $resolvedDescription }}">
+    @if(!empty($resolvedKeywords))
+        <meta name="keywords" content="{{ $resolvedKeywords }}">
+    @endif
+    <meta name="robots" content="{{ $resolvedRobots }}">
+    <meta name="author" content="{{ $settings['seo_organization_name'] }}">
+    <meta name="geo.region" content="BD-13">
+    <meta name="geo.placename" content="{{ $settings['seo_city'] }}, Bangladesh">
+
+    <link rel="canonical" href="{{ $resolvedCanonical }}">
+    <link rel="alternate" hreflang="en-bd" href="{{ $resolvedCanonical }}">
+    <link rel="alternate" hreflang="x-default" href="{{ $resolvedCanonical }}">
+
+    <!-- Search Engine Verification Tags (Managed Dynamically in Admin SEO) -->
+    @if(!empty($settings['seo_google_verification']))
+        <meta name="google-site-verification" content="{{ $settings['seo_google_verification'] }}">
+    @endif
+    @if(!empty($settings['seo_bing_verification']))
+        <meta name="msvalidate.01" content="{{ $settings['seo_bing_verification'] }}">
+    @endif
+    @if(!empty($settings['seo_facebook_domain_verification']))
+        <meta name="facebook-domain-verification" content="{{ $settings['seo_facebook_domain_verification'] }}">
+    @endif
+
+    <!-- Open Graph Meta Tags -->
+    <meta property="og:locale" content="en_US">
+    <meta property="og:type" content="{{ $resolvedOgType }}">
+    <meta property="og:site_name" content="{{ $settings['site_name'] }}">
+    <meta property="og:title" content="{{ $resolvedTitle }}">
+    <meta property="og:description" content="{{ $resolvedDescription }}">
+    <meta property="og:url" content="{{ $resolvedCanonical }}">
+    <meta property="og:image" content="{{ $resolvedOgImage }}">
+    <meta property="og:image:alt" content="{{ $resolvedOgAlt }}">
+
+    @if(!empty($seoConfig['product_og']))
+        <meta property="product:price:amount" content="{{ $seoConfig['product_og']['price_amount'] }}">
+        <meta property="product:price:currency" content="{{ $seoConfig['product_og']['price_currency'] }}">
+        <meta property="product:availability" content="{{ $seoConfig['product_og']['availability'] }}">
+        <meta property="product:brand" content="{{ $seoConfig['product_og']['brand'] }}">
+    @endif
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $resolvedTitle }}">
+    <meta name="twitter:description" content="{{ $resolvedDescription }}">
+    <meta name="twitter:image" content="{{ $resolvedOgImage }}">
 
     <!-- Favicon -->
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('assets/images/logo.png') }}">
 
-    <!-- Google Fonts: Jost (The signature font of thepatchee.com Prestige theme) -->
+    <!-- Google Fonts: Jost -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -20,9 +78,33 @@
     <!-- Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <!-- JSON-LD Structured Data -->
+    @foreach($resolvedSchemas as $schema)
+        <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @endforeach
+
+    @if(!empty($settings['seo_gtm_id']))
+        <!-- Google Tag Manager -->
+        <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','{{ $settings['seo_gtm_id'] }}');</script>
+    @endif
+
+    @if(!empty($settings['seo_ga4_id']))
+        <!-- Google Analytics 4 -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id={{ $settings['seo_ga4_id'] }}"></script>
+        <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $settings['seo_ga4_id'] }}');</script>
+    @endif
+
+    @if(!empty($settings['seo_fb_pixel_id']))
+        <!-- Meta Pixel -->
+        <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{{ $settings['seo_fb_pixel_id'] }}');fbq('track','PageView');</script>
+    @endif
+
     @stack('styles')
 </head>
 <body class="bg-white text-[#1c1c1c] font-sans antialiased selection:bg-[#c9a66b] selection:text-white flex flex-col min-h-screen">
+    @if(!empty($settings['seo_gtm_id']))
+        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ $settings['seo_gtm_id'] }}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    @endif
     
     <!-- Top Announcement Bar -->
     <x-announcement-bar />

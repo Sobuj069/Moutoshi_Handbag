@@ -250,6 +250,64 @@
                               class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black">{{ old('description', $product->description) }}</textarea>
                 </div>
 
+                <!-- Dynamic SEO Fields + Live SERP Preview -->
+                <div class="md:col-span-2 p-4 bg-[#faf9f7] border border-neutral-200 rounded-xs space-y-4"
+                     x-data="{
+                         seoTitle: @js(old('meta_title', $product->meta_title ?? '')),
+                         seoDesc: @js(old('meta_description', $product->meta_description ?? '')),
+                         seoSlug: @js(old('slug', $product->slug))
+                     }">
+                    <div class="flex items-center justify-between border-b border-neutral-200 pb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-900">Search Engine Optimization (SEO)</span>
+                        <span class="text-[10px] text-neutral-500">Auto-falls back to smart product SEO if left blank</span>
+                    </div>
+
+                    <div class="p-3 bg-white border border-neutral-200 rounded-xs space-y-1">
+                        <span class="text-[10px] font-bold uppercase text-[#c9a66b] block">Google Search Preview</span>
+                        <div class="text-[11px] text-neutral-500 font-mono truncate">{{ url('/products') }}/<span x-text="seoSlug"></span></div>
+                        <div class="text-sm font-medium text-[#1a0dab]" x-text="seoTitle || @js($product->title . ' | Moutoshi Handbag BD')"></div>
+                        <div class="text-xs text-neutral-600 line-clamp-2" x-text="seoDesc || @js($product->short_description ?? $product->title)"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">URL Slug</label>
+                            <input type="text" name="slug" x-model="seoSlug"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">Focus Keyword</label>
+                            <input type="text" name="focus_keyword" value="{{ old('focus_keyword', $product->focus_keyword) }}"
+                                   placeholder="e.g. floral canvas tote bag"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="flex justify-between mb-1">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700">SEO Meta Title</label>
+                                <span class="text-[10px] font-mono" :class="seoTitle.length > 65 ? 'text-amber-600 font-bold' : 'text-neutral-500'" x-text="seoTitle.length + ' / 65'"></span>
+                            </div>
+                            <input type="text" name="meta_title" x-model="seoTitle"
+                                   placeholder="Leave blank for automatic Bangladesh-targeted title"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="flex justify-between mb-1">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700">SEO Meta Description</label>
+                                <span class="text-[10px] font-mono" :class="seoDesc.length > 160 ? 'text-amber-600 font-bold' : 'text-neutral-500'" x-text="seoDesc.length + ' / 160'"></span>
+                            </div>
+                            <textarea name="meta_description" rows="2" x-model="seoDesc"
+                                      placeholder="Leave blank for automatic description with price & Cash on Delivery"
+                                      class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black"></textarea>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700 mb-1">SEO Meta Keywords</label>
+                            <input type="text" name="meta_keywords" value="{{ old('meta_keywords', $product->meta_keywords) }}"
+                                   placeholder="tote bag, canvas tote bag bangladesh, ladies handbag"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Section & Badge Cards -->
                 <div class="md:col-span-2 pt-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-2">Sections & Badges (সেকশন ও ব্যাজ নির্বাচন করুন)</label>

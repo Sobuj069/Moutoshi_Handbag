@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Your Shopping Bag | The Patchee BD')
+@section('title', 'Your Shopping Bag | Moutoshi Handbag BD')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 

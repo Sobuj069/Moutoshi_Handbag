@@ -138,4 +138,17 @@ class AdminTest extends TestCase
         $this->assertDatabaseMissing('product_images', ['id' => $imageToDelete->id]);
         $this->assertCount(1, $product->fresh()->images);
     }
+
+    public function test_admin_login_page_has_password_toggle_and_updated_admin_user(): void
+    {
+        $response = $this->get('/admin/login');
+        $response->assertStatus(200);
+        $response->assertSee('toggleAdminPasswordBtn', false);
+        $response->assertDontSee('Default: admin@thepatchee.com / password');
+        $response->assertDontSee('value="password"', false);
+
+        $admin = User::where('email', 'johirulsobuj03@gmail.com')->first();
+        $this->assertNotNull($admin);
+        $this->assertTrue((bool) $admin->is_admin);
+    }
 }

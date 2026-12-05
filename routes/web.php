@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\BlogController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Webhook\FacebookWebhookController;
@@ -40,8 +42,9 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/collections/{categorySlug?}', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/search', [ShopController::class, 'index'])->name('shop.search');
 
-// Single Product
+// Single Product & Reviews
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('product.show');
+Route::post('/products/{slug}/reviews', [ReviewController::class, 'store'])->name('product.reviews.store');
 
 // Cart Routes
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
@@ -98,10 +101,13 @@ Route::get('/pages/meet-our-founder-ceo', [PageController::class, 'founder'])->n
 Route::get('/blogs/news-insights', [BlogController::class, 'index'])->name('blog.index');
 Route::get('/blogs/news-insights/{slug}', [BlogController::class, 'show'])->name('blog.show');
 
-// Customer Authentication & Account
+// Customer Authentication & Account (Gmail OTP + Password)
 Route::get('/customer/login', [CustomerAuthController::class, 'showLogin'])->name('customer.login');
 Route::get('/login', [CustomerAuthController::class, 'showLogin']);
 Route::post('/customer/login', [CustomerAuthController::class, 'login'])->name('customer.login.submit');
+Route::post('/customer/otp/send', [CustomerAuthController::class, 'sendOtp'])->name('customer.otp.send');
+Route::post('/customer/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->name('customer.otp.verify');
+Route::post('/customer/otp/reset', [CustomerAuthController::class, 'resetOtp'])->name('customer.otp.reset');
 Route::get('/customer/register', [CustomerAuthController::class, 'showRegister'])->name('customer.register');
 Route::get('/register', [CustomerAuthController::class, 'showRegister']);
 Route::post('/customer/register', [CustomerAuthController::class, 'register'])->name('customer.register.submit');
@@ -136,6 +142,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Banners
     Route::resource('banners', AdminBannerController::class);
 
+    // Product Reviews Moderation
+    Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
+    Route::post('/reviews/{review}/approve', [AdminReviewController::class, 'approve'])->name('reviews.approve');
+    Route::post('/reviews/{review}/unapprove', [AdminReviewController::class, 'unapprove'])->name('reviews.unapprove');
+    Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+
     // Web Orders & Courier Dispatch
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/fraud-check', [AdminOrderController::class, 'fraudCheck'])->name('orders.fraud-check');
@@ -167,6 +179,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/test-facebook', [AdminSettingController::class, 'testFacebook'])->name('settings.test-facebook');
     Route::post('/settings/exchange-facebook-token', [AdminSettingController::class, 'exchangeFacebookToken'])->name('settings.exchange-facebook-token');
     Route::post('/settings/test-fraud-checker', [AdminSettingController::class, 'testFraudChecker'])->name('settings.test-fraud-checker');
+    Route::post('/settings/test-mail', [AdminSettingController::class, 'testMail'])->name('settings.test-mail');
 });
 
 /*

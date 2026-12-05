@@ -85,10 +85,17 @@
                     <div class="mt-2 flex items-center gap-2 text-xs text-neutral-500 font-medium">
                         <span>SKU: {{ $product->sku ?? 'PTC-8821' }}</span>
                         <span>•</span>
-                        <div class="flex items-center text-[#c9a66b]">
-                            ★★★★★
-                            <span class="ml-1 text-neutral-600 font-bold">(4.9 / 5.0)</span>
-                        </div>
+                        <a href="#reviews" class="flex items-center text-[#c9a66b] hover:underline">
+                            @if($reviewCount > 0)
+                                @for($i = 1; $i <= 5; $i++)
+                                    <span>{{ $i <= round($avgRating) ? '★' : '☆' }}</span>
+                                @endfor
+                                <span class="ml-1 text-neutral-700 font-bold">({{ number_format($avgRating, 1) }} / 5.0 • {{ $reviewCount }} {{ \Illuminate\Support\Str::plural('review', $reviewCount) }})</span>
+                            @else
+                                <span>☆☆☆☆☆</span>
+                                <span class="ml-1 text-neutral-600 font-semibold">Be the first to review</span>
+                            @endif
+                        </a>
                     </div>
                 </div>
 
@@ -212,6 +219,146 @@
 
             </div>
         </div>
+
+        <!-- Customer Reviews Section -->
+        <section id="reviews" class="mt-16 pt-12 border-t border-neutral-200">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                    <span class="text-[11px] font-bold tracking-[0.25em] uppercase text-[#c9a66b] block mb-1">VERIFIED FEEDBACK</span>
+                    <h2 class="text-2xl font-extrabold uppercase tracking-[0.15em] text-neutral-900 font-sans">
+                        CUSTOMER REVIEWS ({{ $reviewCount }})
+                    </h2>
+                </div>
+                @if($reviewCount > 0)
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="text-[#c9a66b] text-lg">
+                            @for($i = 1; $i <= 5; $i++)
+                                {{ $i <= round($avgRating) ? '★' : '☆' }}
+                            @endfor
+                        </span>
+                        <span class="font-extrabold text-neutral-900">{{ number_format($avgRating, 1) }} / 5.0</span>
+                        <span class="text-xs text-neutral-500">based on {{ $reviewCount }} approved {{ \Illuminate\Support\Str::plural('review', $reviewCount) }}</span>
+                    </div>
+                @endif
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Left: Approved Reviews List -->
+                <div class="lg:col-span-7 space-y-4">
+                    @forelse($approvedReviews as $review)
+                        <div class="p-5 bg-white border border-neutral-200 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-xs uppercase tracking-wider text-neutral-900">{{ $review->reviewer_name }}</span>
+                                    <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase">✓ Verified Gmail</span>
+                                </div>
+                                <span class="text-[11px] text-neutral-400">{{ ($review->approved_at ?? $review->created_at)->format('M d, Y') }}</span>
+                            </div>
+                            <div class="text-[#c9a66b] text-sm leading-none">
+                                @for($i = 1; $i <= 5; $i++)
+                                    <span>{{ $i <= $review->rating ? '★' : '☆' }}</span>
+                                @endfor
+                            </div>
+                            @if($review->title)
+                                <h3 class="text-xs font-bold uppercase tracking-wide text-neutral-900">{{ $review->title }}</h3>
+                            @endif
+                            <p class="text-xs text-neutral-600 leading-relaxed">{{ $review->comment }}</p>
+                        </div>
+                    @empty
+                        <div class="p-8 bg-[#faf8f5] border border-neutral-200 text-center space-y-2">
+                            <p class="text-sm font-bold uppercase tracking-wider text-neutral-800">No approved reviews yet</p>
+                            <p class="text-xs text-neutral-500">Sign in with your Gmail verification code to share your honest review of this bag!</p>
+                        </div>
+                    @endforelse
+                </div>
+
+                <!-- Right: Write a Review Box -->
+                <div class="lg:col-span-5">
+                    <div class="bg-[#faf8f5] border border-neutral-200 p-6 space-y-4">
+                        <h3 class="text-sm font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans pb-3 border-b border-neutral-200">
+                            WRITE A REVIEW (রিভিউ দিন)
+                        </h3>
+
+                        @auth
+                            @if($userReview && ! $userReview->is_approved)
+                                <div class="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                                    ⏳ Your review is currently <strong>pending admin approval</strong>. You can update it below if needed.
+                                </div>
+                            @elseif($userReview && $userReview->is_approved)
+                                <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                                    ✓ Your review is live! Submitting an update will send it for re-approval.
+                                </div>
+                            @endif
+
+                            @if($errors->any())
+                                <div class="p-3 bg-red-50 border border-red-200 text-red-700 text-xs space-y-1">
+                                    @foreach($errors->all() as $err)
+                                        <p>{{ $err }}</p>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            <form action="{{ route('product.reviews.store', $product->slug) }}" method="POST" class="space-y-4"
+                                  x-data="{ rating: {{ (int) old('rating', $userReview?->rating ?? 5) }} }">
+                                @csrf
+
+                                <div class="text-[11px] text-neutral-600">
+                                    Reviewing as <strong class="text-neutral-900">{{ auth()->user()->name }}</strong> ({{ auth()->user()->email }})
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">Your Rating *</label>
+                                    <input type="hidden" name="rating" :value="rating">
+                                    <div class="flex items-center gap-1.5">
+                                        @for($star = 1; $star <= 5; $star++)
+                                            <button type="button"
+                                                    @click="rating = {{ $star }}"
+                                                    class="text-2xl leading-none transition cursor-pointer focus:outline-none"
+                                                    :class="rating >= {{ $star }} ? 'text-[#c9a66b]' : 'text-neutral-300 hover:text-[#c9a66b]'">
+                                                ★
+                                            </button>
+                                        @endfor
+                                        <span class="ml-2 text-xs font-bold text-neutral-700" x-text="rating + ' / 5'"></span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Review Headline (Optional)</label>
+                                    <input type="text" name="title" value="{{ old('title', $userReview?->title) }}"
+                                           placeholder="e.g. Great canvas quality & spacious!"
+                                           class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Your Review *</label>
+                                    <textarea name="comment" required rows="4"
+                                              placeholder="Share how the fabric, stitching, size, and delivery experience was..."
+                                              class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">{{ old('comment', $userReview?->comment) }}</textarea>
+                                </div>
+
+                                <button type="submit"
+                                        class="w-full bg-[#1c1c1c] text-white py-3.5 px-6 text-xs font-bold uppercase tracking-[0.2em] hover:bg-black transition cursor-pointer">
+                                    SUBMIT REVIEW FOR APPROVAL
+                                </button>
+                                <p class="text-[10px] text-neutral-500 text-center">
+                                    Reviews are published publicly once approved by Moutoshi Handbag admin.
+                                </p>
+                            </form>
+                        @else
+                            <div class="space-y-4 py-2">
+                                <p class="text-xs text-neutral-600 leading-relaxed">
+                                    To keep reviews 100% genuine, please verify your Gmail address with a 6-digit code before writing a review.
+                                </p>
+                                <a href="{{ route('customer.login', ['redirect' => '/products/' . $product->slug . '#reviews']) }}"
+                                   class="block w-full text-center bg-[#1c1c1c] text-white py-3.5 px-6 text-xs font-bold uppercase tracking-[0.2em] hover:bg-black transition">
+                                    SIGN IN WITH GMAIL TO REVIEW
+                                </a>
+                            </div>
+                        @endauth
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- You May Also Like (Related Products) -->
         @if($relatedProducts->count() > 0)

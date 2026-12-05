@@ -85,13 +85,25 @@
                     </svg>
                 </a>
 
-                <!-- Admin Link -->
-                <a href="{{ route('admin.dashboard') }}" 
-                   title="Admin Panel"
-                   class="text-neutral-700 hover:text-black transition p-1">
+                <!-- Customer Account / Login Link -->
+                @php
+                    $accountHref = auth()->check()
+                        ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.account'))
+                        : route('customer.login');
+                    $accountTitle = auth()->check()
+                        ? (auth()->user()->is_admin ? 'Admin Panel' : 'My Account (' . auth()->user()->name . ')')
+                        : 'Customer Login (Gmail Verification)';
+                @endphp
+                <a href="{{ $accountHref }}" 
+                   title="{{ $accountTitle }}"
+                   aria-label="{{ $accountTitle }}"
+                   class="text-neutral-700 hover:text-black transition p-1 relative flex items-center gap-1.5">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                     </svg>
+                    @auth
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 absolute top-0.5 right-0.5 border border-white"></span>
+                    @endauth
                 </a>
 
                 <!-- Cart Button with Counter -> Direct Link to Checkout -->
@@ -151,9 +163,9 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
                     Track My Order
                 </a>
-                <a href="{{ route('admin.login') }}" class="flex items-center gap-2 py-1 hover:text-black">
+                <a href="{{ auth()->check() ? route('customer.account') : route('customer.login') }}" class="flex items-center gap-2 py-1 hover:text-black">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                    Admin Login
+                    {{ auth()->check() ? 'My Account (' . auth()->user()->name . ')' : 'Sign In with Gmail' }}
                 </a>
             </div>
         </div>

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\ProductReview;
 use App\Services\AnalyticsService;
 use App\Services\SeoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -19,10 +21,18 @@ class ProductController extends Controller
     {
         $product = Product::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['category', 'variants', 'images'])
+            ->with(['category', 'variants', 'images', 'approvedReviews'])
             ->firstOrFail();
 
         $this->analyticsService->recordProductView($request, $product);
+
+        $approvedReviews = $product->approvedReviews;
+        $reviewCount = $approvedReviews->count();
+        $avgRating = $reviewCount > 0 ? round((float) $approvedReviews->avg('rating'), 1) : 0.0;
+
+        $userReview = Auth::check()
+            ? ProductReview::where('product_id', $product->id)->where('user_id', Auth::id())->first()
+            : null;
 
         $relatedProducts = Product::where('is_active', true)
             ->where('id', '!=', $product->id)
@@ -41,6 +51,14 @@ class ProductController extends Controller
 
         $seo = $this->seoService->forProduct($product);
 
-        return view('pages.product', compact('product', 'relatedProducts', 'seo'));
+        return view('pages.product', compact(
+            'product',
+            'relatedProducts',
+            'approvedReviews',
+            'reviewCount',
+            'avgRating',
+            'userReview',
+            'seo'
+        ));
     }
 }

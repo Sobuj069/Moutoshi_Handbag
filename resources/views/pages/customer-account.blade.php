@@ -84,6 +84,36 @@
                 </div>
             @endif
         </div>
+
+        @if(isset($reviews) && $reviews->count() > 0)
+            <div class="mt-12 space-y-4">
+                <h2 class="text-sm font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans pb-3 border-b border-neutral-200">
+                    MY PRODUCT REVIEWS ({{ $reviews->count() }})
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    @foreach($reviews as $rev)
+                        <div class="p-5 bg-white border border-neutral-200 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <a href="{{ $rev->product ? route('product.show', $rev->product->slug) : '#' }}" class="font-bold text-neutral-900 hover:text-[#c9a66b] uppercase">
+                                    {{ $rev->product?->title ?? 'Product' }}
+                                </a>
+                                @if($rev->is_approved)
+                                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">Approved</span>
+                                @else
+                                    <span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Pending Approval</span>
+                                @endif
+                            </div>
+                            <div class="text-[#c9a66b]">
+                                @for($i = 1; $i <= 5; $i++)
+                                    {{ $i <= $rev->rating ? '★' : '☆' }}
+                                @endfor
+                            </div>
+                            <p class="text-neutral-600">{{ $rev->comment }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     </div>
 
 @endsection

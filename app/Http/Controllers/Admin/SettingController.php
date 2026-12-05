@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FacebookSyncLog;
 use App\Models\Setting;
+use App\Services\DynamicMailService;
 use App\Services\FacebookPageSyncService;
 use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
@@ -17,6 +18,7 @@ class SettingController extends Controller
     {
         $settings = Setting::pluck('value', 'key')->toArray();
         $fbSyncLogs = FacebookSyncLog::with('product')->latest()->take(10)->get();
+
         return view('admin.settings.index', compact('settings', 'fbSyncLogs'));
     }
 
@@ -56,6 +58,14 @@ class SettingController extends Controller
             'fb_default_status',
             // Fraud Checker Settings
             'bdcourier_api_key',
+            // Gmail / SMTP Email Verification Settings
+            'mail_host',
+            'mail_port',
+            'mail_encryption',
+            'mail_username',
+            'mail_password',
+            'mail_from_address',
+            'mail_from_name',
         ];
 
         foreach ($keys as $key) {
@@ -70,7 +80,7 @@ class SettingController extends Controller
 
         if ($request->hasFile('logo_file')) {
             $logoPath = $request->file('logo_file')->store('settings', 'public');
-            Setting::set('logo', asset('storage/' . $logoPath));
+            Setting::set('logo', asset('storage/'.$logoPath));
         }
 
         return back()->with('success', 'Store, courier, and AI settings updated successfully.');
@@ -112,10 +122,10 @@ class SettingController extends Controller
             Setting::set('pathao_client_password', $credentials['password']);
             if ($request->filled('pathao_store_id')) {
                 Setting::set('pathao_store_id', $request->input('pathao_store_id'));
-            } elseif (!Setting::get('pathao_store_id') && !empty($result['stores'][0]['store_id'])) {
+            } elseif (! Setting::get('pathao_store_id') && ! empty($result['stores'][0]['store_id'])) {
                 Setting::set('pathao_store_id', (string) $result['stores'][0]['store_id']);
             }
-            $result['message'] = ($result['message'] ?? 'Connected') . ' (Credentials saved!)';
+            $result['message'] = ($result['message'] ?? 'Connected').' (Credentials saved!)';
         }
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -182,28 +192,59 @@ class SettingController extends Controller
         return response()->json($report);
     }
 
+    public function testMail(Request $request, DynamicMailService $mailService)
+    {
+        $request->validate([
+            'test_email' => 'required|email',
+        ]);
+
+        $overrides = [
+            'mail_host' => $request->input('mail_host', 'smtp.gmail.com'),
+            'mail_port' => $request->input('mail_port', 587),
+            'mail_encryption' => $request->input('mail_encryption', 'tls'),
+            'mail_username' => $request->input('mail_username'),
+            'mail_password' => $request->input('mail_password'),
+            'mail_from_address' => $request->input('mail_from_address', $request->input('mail_username')),
+            'mail_from_name' => $request->input('mail_from_name', 'Moutoshi Handbag'),
+        ];
+
+        $result = $mailService->testSmtpConnection((string) $request->input('test_email'), $overrides);
+
+        if ($result['success'] && ! empty($overrides['mail_username']) && ! empty($overrides['mail_password'])) {
+            foreach ($overrides as $k => $v) {
+                Setting::set($k, (string) $v);
+            }
+            $result['message'] .= ' (SMTP settings saved!)';
+        }
+
+        return response()->json($result);
+    }
+
     public function syncStorage(Request $request)
     {
         $source = storage_path('app/public');
         $destUploads = public_path('uploads');
         $destStorage = public_path('storage');
 
-        if (!is_dir($source)) {
+        if (! is_dir($source)) {
             $msg = 'Storage directory not found.';
+
             return $request->expectsJson() ? response()->json(['success' => false, 'message' => $msg]) : back()->with('error', $msg);
         }
 
         $copiedCount = 0;
         $copyRecursive = function ($src, $dst) use (&$copyRecursive, &$copiedCount) {
             $dir = @opendir($src);
-            if (!$dir) return;
+            if (! $dir) {
+                return;
+            }
             @mkdir($dst, 0755, true);
             while (false !== ($file = readdir($dir))) {
                 if ($file != '.' && $file != '..') {
-                    if (is_dir($src . '/' . $file)) {
-                        $copyRecursive($src . '/' . $file, $dst . '/' . $file);
+                    if (is_dir($src.'/'.$file)) {
+                        $copyRecursive($src.'/'.$file, $dst.'/'.$file);
                     } else {
-                        if (@copy($src . '/' . $file, $dst . '/' . $file)) {
+                        if (@copy($src.'/'.$file, $dst.'/'.$file)) {
                             $copiedCount++;
                         }
                     }
@@ -216,11 +257,11 @@ class SettingController extends Controller
         $copyRecursive($source, $destUploads);
 
         // 2. If public/storage is not a link, copy directly to public/storage
-        if (!is_link($destStorage)) {
+        if (! is_link($destStorage)) {
             $copyRecursive($source, $destStorage);
         }
 
-        $msg = "Storage synchronization completed! All product images and banners are now directly accessible.";
+        $msg = 'Storage synchronization completed! All product images and banners are now directly accessible.';
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'message' => $msg, 'copied' => $copiedCount]);
         }

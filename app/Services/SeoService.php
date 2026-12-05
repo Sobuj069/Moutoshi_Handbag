@@ -423,6 +423,36 @@ class SeoService
                 $productSchema['category'] = $product->category->name;
             }
 
+            $approvedReviews = $product->relationLoaded('approvedReviews')
+                ? $product->approvedReviews
+                : $product->approvedReviews()->get();
+
+            if ($approvedReviews->count() > 0) {
+                $productSchema['aggregateRating'] = [
+                    '@type' => 'AggregateRating',
+                    'ratingValue' => number_format((float) $approvedReviews->avg('rating'), 1, '.', ''),
+                    'reviewCount' => $approvedReviews->count(),
+                    'bestRating' => '5',
+                    'worstRating' => '1',
+                ];
+
+                $productSchema['review'] = $approvedReviews->take(5)->map(fn ($rev): array => [
+                    '@type' => 'Review',
+                    'author' => [
+                        '@type' => 'Person',
+                        'name' => $rev->reviewer_name,
+                    ],
+                    'datePublished' => ($rev->approved_at ?? $rev->created_at)->format('Y-m-d'),
+                    'reviewBody' => $rev->comment,
+                    'reviewRating' => [
+                        '@type' => 'Rating',
+                        'ratingValue' => (string) $rev->rating,
+                        'bestRating' => '5',
+                        'worstRating' => '1',
+                    ],
+                ])->values()->all();
+            }
+
             $schemas[] = $productSchema;
         }
 

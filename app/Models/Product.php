@@ -59,6 +59,18 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class);
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class)->latest();
+    }
+
+    public function approvedReviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class)
+            ->where('is_approved', true)
+            ->latest();
+    }
+
     public function getDiscountPercentAttribute(): int
     {
         if ($this->compare_at_price && $this->compare_at_price > $this->price) {

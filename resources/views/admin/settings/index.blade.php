@@ -523,6 +523,79 @@
                 </div>
             </div>
 
+            <!-- 9. Gmail SMTP Configuration for Customer OTP Verification -->
+            <div id="gmail-smtp-section" class="bg-blue-50/40 border border-blue-200 p-6 rounded-xs space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-blue-200 gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                            9. GMAIL SMTP VERIFICATION EMAIL (কাস্টমার লগইন OTP ইমেইল)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-0.5">
+                            কাস্টমাররা লগইন করার সময় তাদের Gmail-এ ৬ সংখ্যার ভেরিফিকেশন কোড পাঠানোর জন্য আপনার Gmail এবং Google App Password বসান।
+                        </p>
+                    </div>
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ !empty($settings['mail_username']) && !empty($settings['mail_password']) ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                        {{ !empty($settings['mail_username']) && !empty($settings['mail_password']) ? '✓ Gmail SMTP Active' : '⚠ Not Configured' }}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMTP Host</label>
+                        <input type="text" name="mail_host" id="mail_host_input" value="{{ $settings['mail_host'] ?? 'smtp.gmail.com' }}"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMTP Port</label>
+                        <input type="number" name="mail_port" id="mail_port_input" value="{{ $settings['mail_port'] ?? 587 }}"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Encryption</label>
+                        <select name="mail_encryption" id="mail_encryption_input" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            <option value="tls" {{ ($settings['mail_encryption'] ?? 'tls') === 'tls' ? 'selected' : '' }}>TLS (Port 587 — Recommended)</option>
+                            <option value="ssl" {{ ($settings['mail_encryption'] ?? '') === 'ssl' ? 'selected' : '' }}>SSL (Port 465)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Sender Gmail Address *</label>
+                        <input type="email" name="mail_username" id="mail_username_input" value="{{ $settings['mail_username'] ?? '' }}"
+                               placeholder="yourstore@gmail.com"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Gmail 16-Digit App Password *</label>
+                        <div class="relative">
+                            <input type="password" name="mail_password" id="mail_password_input" value="{{ $settings['mail_password'] ?? '' }}"
+                                   autocomplete="new-password"
+                                   placeholder="xxxx xxxx xxxx xxxx"
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('mail_password_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                        <span class="text-[10px] text-neutral-500 mt-1 block">Google Account → Security → 2-Step Verification → App passwords</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">From Name</label>
+                        <input type="text" name="mail_from_name" id="mail_from_name_input" value="{{ $settings['mail_from_name'] ?? 'Moutoshi Handbag' }}"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        <input type="hidden" name="mail_from_address" id="mail_from_address_input" value="{{ $settings['mail_from_address'] ?? ($settings['mail_username'] ?? '') }}">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-blue-200/80">
+                    <input type="email" id="test_mail_to_input" value="{{ $settings['mail_username'] ?? '' }}" placeholder="Recipient Gmail to test"
+                           class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs w-60">
+                    <button type="button" id="btnTestMail"
+                            class="px-4 py-2 bg-neutral-900 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        ✉ Send Test OTP Email
+                    </button>
+                    <span id="testMailStatus" class="text-xs font-medium text-neutral-600"></span>
+                </div>
+                <div id="testMailResult" class="hidden p-3 text-xs rounded-xs border"></div>
+            </div>
+
             <div class="pt-6 border-t border-neutral-200">
                 <button type="submit" class="px-8 py-3.5 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs shadow-sm">
                     Save Store Settings
@@ -866,6 +939,58 @@
                 resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800');
                 const extMsg = data.courier_api?.message ? `<br><span class="text-[11px]">API: ${data.courier_api.message}</span>` : '';
                 resultEl.innerHTML = `<strong>${data.phone}: ${data.risk_label}</strong> — ${data.message}${extMsg}`;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
+            });
+        });
+
+        // Test Gmail SMTP OTP Delivery
+        document.getElementById('btnTestMail')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('testMailStatus');
+            const resultEl = document.getElementById('testMailResult');
+            const testTo = document.getElementById('test_mail_to_input').value.trim();
+            if (!testTo) {
+                alert('Please enter a recipient Gmail address to test.');
+                return;
+            }
+            btn.disabled = true;
+            statusEl.innerText = 'Sending test OTP email...';
+            resultEl.classList.add('hidden');
+
+            const mailUser = document.getElementById('mail_username_input').value.trim();
+            document.getElementById('mail_from_address_input').value = mailUser;
+
+            fetch('{{ route("admin.settings.test-mail") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    test_email: testTo,
+                    mail_host: document.getElementById('mail_host_input').value.trim(),
+                    mail_port: document.getElementById('mail_port_input').value.trim(),
+                    mail_encryption: document.getElementById('mail_encryption_input').value,
+                    mail_username: mailUser,
+                    mail_password: document.getElementById('mail_password_input').value.trim(),
+                    mail_from_address: mailUser,
+                    mail_from_name: document.getElementById('mail_from_name_input').value.trim(),
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? '✓ Email Sent!' : '✕ Failed';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
+                resultEl.innerText = data.message;
             })
             .catch(err => {
                 btn.disabled = false;

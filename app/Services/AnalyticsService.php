@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -147,10 +148,15 @@ class AnalyticsService
             $path = '/'.ltrim($request->path(), '/');
 
             $session = AnalyticsSession::where('session_id', $sessionId)->first();
+            $authCustomer = (Auth::check() && ! Auth::user()->is_admin) ? Auth::user() : null;
 
             if (! $session) {
                 $session = AnalyticsSession::create([
                     'session_id' => $sessionId,
+                    'user_id' => $authCustomer?->id,
+                    'customer_name' => $authCustomer?->name,
+                    'customer_phone' => $authCustomer?->phone,
+                    'customer_email' => $authCustomer?->email,
                     'landing_path' => Str::limit($path, 500, ''),
                     'referrer_url' => $referrer ? Str::limit($referrer, 1000, '') : null,
                     'traffic_source' => $detectedSource,
@@ -172,6 +178,15 @@ class AnalyticsService
                 'last_page_url' => Str::limit($path, 500, ''),
                 'last_activity_at' => now(),
             ];
+
+            if ($authCustomer) {
+                $updates['user_id'] = $session->user_id ?: $authCustomer->id;
+                $updates['customer_name'] = $session->customer_name ?: $authCustomer->name;
+                $updates['customer_email'] = $session->customer_email ?: $authCustomer->email;
+                if ($authCustomer->phone && ! $session->customer_phone) {
+                    $updates['customer_phone'] = $authCustomer->phone;
+                }
+            }
 
             if ($session->traffic_source === 'Direct' && $detectedSource !== 'Direct') {
                 $updates['traffic_source'] = $detectedSource;
@@ -369,6 +384,62 @@ class AnalyticsService
                 ],
                 'created_at' => now(),
             ]);
+        } catch (\Throwable) {
+        }
+    }
+
+    /**
+     * Save partial checkout / Quick COD customer details so admin can follow up on abandoned checkouts.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveCheckoutDraft(Request $request, array $data): void
+    {
+        $session = $this->touchSession($request, 'checkout');
+        if (! $session) {
+            return;
+        }
+
+        try {
+            $updates = [
+                'reached_checkout_at' => now(),
+                'highest_stage' => 'checkout',
+            ];
+
+            if (! empty($data['customer_name'])) {
+                $updates['customer_name'] = Str::limit(trim((string) $data['customer_name']), 120, '');
+            }
+            if (! empty($data['customer_phone'])) {
+                $updates['customer_phone'] = Str::limit(trim((string) $data['customer_phone']), 30, '');
+            }
+            if (! empty($data['customer_email'])) {
+                $updates['customer_email'] = Str::limit(trim((string) $data['customer_email']), 150, '');
+            }
+            if (! empty($data['delivery_address'])) {
+                $updates['delivery_address'] = Str::limit(trim((string) $data['delivery_address']), 500, '');
+            }
+
+            $cart = session()->get('cart', []);
+            if (! empty($cart)) {
+                $updates['cart_items_json'] = array_values($cart);
+                $updates['cart_subtotal'] = (float) collect($cart)->sum(fn (array $item): float => (float) ($item['price'] ?? 0) * (int) ($item['quantity'] ?? 1));
+            } elseif (! empty($data['product_id'])) {
+                $product = Product::find((int) $data['product_id']);
+                if ($product) {
+                    $qty = max(1, (int) ($data['quantity'] ?? 1));
+                    $updates['cart_items_json'] = [[
+                        'product_id' => $product->id,
+                        'title' => $product->title,
+                        'slug' => $product->slug,
+                        'price' => (float) $product->price,
+                        'quantity' => $qty,
+                        'variant' => (string) ($data['variant'] ?? 'Quick Order COD'),
+                    ]];
+                    $updates['cart_subtotal'] = (float) $product->price * $qty;
+                }
+            }
+
+            $session->update($updates);
         } catch (\Throwable) {
         }
     }

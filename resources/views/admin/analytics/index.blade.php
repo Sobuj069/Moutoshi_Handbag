@@ -167,21 +167,38 @@
                     <table class="w-full text-left text-xs text-neutral-700">
                         <thead class="bg-neutral-50 border-b border-neutral-200 text-[10px] uppercase font-bold text-neutral-500">
                             <tr>
-                                <th class="py-2.5 px-4">Time</th>
-                                <th class="py-2.5 px-4">Source / Device</th>
+                                <th class="py-2.5 px-4">Customer &amp; Contact</th>
                                 <th class="py-2.5 px-4">Bags in Checkout</th>
-                                <th class="py-2.5 px-4 text-right">Subtotal</th>
+                                <th class="py-2.5 px-4 text-right">Subtotal / Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-neutral-200">
                             @forelse($report['abandoned_checkout_sessions'] as $row)
-                                <tr class="hover:bg-neutral-50">
-                                    <td class="py-3 px-4 text-[11px] text-neutral-500 whitespace-nowrap">
-                                        {{ $row->reached_checkout_at?->format('M d, h:i A') }}
-                                    </td>
+                                @php
+                                    $bagSummary = !empty($row->cart_items_json)
+                                        ? collect($row->cart_items_json)->map(fn ($i) => ($i['title'] ?? 'Bag') . ' × ' . ($i['quantity'] ?? 1))->implode(', ')
+                                        : 'your bag';
+                                    $waText = rawurlencode("Assalamu Alaikum" . ($row->customer_name ? " {$row->customer_name}" : "") . "! Apni Moutoshi Handbag-e {$bagSummary} checkout-e rekhechilen. Order confirm korte help lagle janaben!");
+                                @endphp
+                                <tr class="hover:bg-neutral-50 align-top">
                                     <td class="py-3 px-4">
-                                        <span class="font-bold text-neutral-900 block">{{ $row->traffic_source }}</span>
-                                        <span class="text-[10px] text-neutral-400 uppercase">{{ $row->device_type }}</span>
+                                        @if($row->customer_name || $row->customer_phone || $row->customer_email)
+                                            <span class="font-bold text-neutral-900 block">{{ $row->customer_name ?: 'Customer' }}</span>
+                                            @if($row->customer_phone)
+                                                <a href="tel:{{ $row->customer_phone }}" class="text-xs font-extrabold text-blue-700 hover:underline block">{{ $row->customer_phone }}</a>
+                                            @endif
+                                            @if($row->customer_email)
+                                                <span class="text-[10px] text-neutral-500 block">{{ $row->customer_email }}</span>
+                                            @endif
+                                            @if($row->delivery_address)
+                                                <span class="text-[10px] text-neutral-500 block mt-0.5 line-clamp-2">📍 {{ $row->delivery_address }}</span>
+                                            @endif
+                                        @else
+                                            <span class="font-semibold text-neutral-500 block">Guest (No phone entered)</span>
+                                        @endif
+                                        <span class="text-[10px] text-neutral-400 block mt-1">
+                                            {{ $row->traffic_source }} • {{ strtoupper($row->device_type) }} • {{ $row->reached_checkout_at?->format('M d, h:i A') }}
+                                        </span>
                                     </td>
                                     <td class="py-3 px-4 text-[11px]">
                                         @if(!empty($row->cart_items_json))
@@ -192,13 +209,25 @@
                                             <span class="text-neutral-400">Checkout visited</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-right font-bold text-neutral-900 whitespace-nowrap">
-                                        ৳ {{ number_format((float) $row->cart_subtotal, 0) }}
+                                    <td class="py-3 px-4 text-right whitespace-nowrap space-y-1.5">
+                                        <div class="font-extrabold text-red-700">৳ {{ number_format((float) $row->cart_subtotal, 0) }}</div>
+                                        @if($row->customer_phone)
+                                            <div class="flex items-center justify-end gap-1.5">
+                                                <a href="tel:{{ $row->customer_phone }}" class="px-2 py-1 bg-[#1c1c1c] hover:bg-black text-white text-[10px] font-bold uppercase rounded-xs">
+                                                    📞 Call
+                                                </a>
+                                                @if($row->whatsapp_phone)
+                                                    <a href="https://wa.me/{{ $row->whatsapp_phone }}?text={{ $waText }}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase rounded-xs">
+                                                        WhatsApp
+                                                    </a>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="py-8 text-center text-neutral-400">No abandoned checkouts in this timeframe.</td>
+                                    <td colspan="3" class="py-8 text-center text-neutral-400">No abandoned checkouts in this timeframe.</td>
                                 </tr>
                             @endforelse
                         </tbody>

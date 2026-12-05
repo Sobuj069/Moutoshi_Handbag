@@ -32,6 +32,32 @@
              },
              get grandTotal() {
                  return this.subtotal + this.deliveryCharge;
+             },
+             draftTimer: null,
+             saveCheckoutDraft() {
+                 clearTimeout(this.draftTimer);
+                 this.draftTimer = setTimeout(() => {
+                     const name = document.querySelector('input[name="customer_name"]')?.value?.trim() || '';
+                     const phone = document.querySelector('input[name="customer_phone"]')?.value?.trim() || '';
+                     const email = document.querySelector('input[name="customer_email"]')?.value?.trim() || '';
+                     const address = document.querySelector('textarea[name="delivery_address"]')?.value?.trim() || '';
+                     if (!phone && !name && !email) return;
+                     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                     fetch('{{ route("analytics.checkout-draft") }}', {
+                         method: 'POST',
+                         headers: {
+                             'Content-Type': 'application/json',
+                             'X-CSRF-TOKEN': token,
+                             'Accept': 'application/json',
+                         },
+                         body: JSON.stringify({
+                             customer_name: name,
+                             customer_phone: phone,
+                             customer_email: email,
+                             delivery_address: address,
+                         }),
+                     }).catch(() => {});
+                 }, 700);
              }
          }">
         
@@ -74,7 +100,8 @@
                                 <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
                                     Full Name / আপনার পুরো নাম *
                                 </label>
-                                <input type="text" name="customer_name" required value="{{ old('customer_name') }}"
+                                <input type="text" name="customer_name" required value="{{ old('customer_name', auth()->check() && !auth()->user()->is_admin ? auth()->user()->name : '') }}"
+                                       @input="saveCheckoutDraft()" @blur="saveCheckoutDraft()"
                                        placeholder="e.g. Nusrat Jahan"
                                        class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black transition">
                                 @error('customer_name') <p class="text-red-500 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -85,7 +112,8 @@
                                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
                                         Mobile Number / মোবাইল নাম্বার *
                                     </label>
-                                    <input type="tel" name="customer_phone" required value="{{ old('customer_phone') }}"
+                                    <input type="tel" name="customer_phone" required value="{{ old('customer_phone', auth()->check() && !auth()->user()->is_admin ? auth()->user()->phone : '') }}"
+                                           @input="saveCheckoutDraft()" @blur="saveCheckoutDraft()"
                                            placeholder="01XXXXXXXXX"
                                            class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black transition">
                                     @error('customer_phone') <p class="text-red-500 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -95,7 +123,8 @@
                                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
                                         Email / ইমেইল (Optional)
                                     </label>
-                                    <input type="email" name="customer_email" value="{{ old('customer_email') }}"
+                                    <input type="email" name="customer_email" value="{{ old('customer_email', auth()->check() && !auth()->user()->is_admin ? auth()->user()->email : '') }}"
+                                           @input="saveCheckoutDraft()" @blur="saveCheckoutDraft()"
                                            placeholder="you@email.com"
                                            class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black transition">
                                 </div>
@@ -176,6 +205,7 @@
                                 Full Address / সম্পূর্ণ ডেলিভারি ঠিকানা *
                             </label>
                             <textarea name="delivery_address" required rows="3" 
+                                      @input="saveCheckoutDraft()" @blur="saveCheckoutDraft()"
                                       placeholder="House number, Road number, Area / Thana, City / District"
                                       class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black transition">{{ old('delivery_address') }}</textarea>
                             @error('delivery_address') <p class="text-red-500 text-[11px] mt-1">{{ $message }}</p> @enderror

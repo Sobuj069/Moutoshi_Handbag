@@ -73,6 +73,22 @@ Route::post('/analytics/track', function (Request $request, AnalyticsService $an
     return response()->json(['ok' => true]);
 })->name('analytics.track');
 
+Route::post('/analytics/checkout-draft', function (Request $request, AnalyticsService $analytics) {
+    $validated = $request->validate([
+        'customer_name' => 'nullable|string|max:120',
+        'customer_phone' => 'nullable|string|max:30',
+        'customer_email' => 'nullable|string|max:150',
+        'delivery_address' => 'nullable|string|max:500',
+        'product_id' => 'nullable|integer',
+        'quantity' => 'nullable|integer|min:1',
+        'variant' => 'nullable|string|max:100',
+    ]);
+
+    $analytics->saveCheckoutDraft($request, $validated);
+
+    return response()->json(['ok' => true]);
+})->name('analytics.checkout-draft');
+
 // Order Confirmation & Tracking
 Route::get('/order-success/{orderNumber}', [OrderController::class, 'success'])->name('order.success');
 

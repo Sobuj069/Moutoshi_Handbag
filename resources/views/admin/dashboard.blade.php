@@ -319,17 +319,24 @@
                     <table class="w-full text-left text-xs text-neutral-700">
                         <thead class="bg-neutral-50 border-b border-neutral-200 text-[10px] uppercase font-bold text-neutral-500">
                             <tr>
-                                <th class="py-2.5 px-4">Source &amp; Time</th>
+                                <th class="py-2.5 px-4">Customer &amp; Source</th>
                                 <th class="py-2.5 px-4">Bags Left</th>
-                                <th class="py-2.5 px-4 text-right">Subtotal</th>
+                                <th class="py-2.5 px-4 text-right">Subtotal / Call</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-neutral-100">
                             @forelse($analytics['abandoned_checkout_sessions']->take(5) as $abandoned)
-                                <tr class="hover:bg-neutral-50 transition">
-                                    <td class="py-3 px-4 whitespace-nowrap">
-                                        <span class="font-bold text-neutral-900 block">{{ $abandoned->traffic_source }}</span>
-                                        <span class="text-[10px] text-neutral-400">{{ $abandoned->reached_checkout_at?->diffForHumans() }}</span>
+                                <tr class="hover:bg-neutral-50 transition align-top">
+                                    <td class="py-3 px-4">
+                                        @if($abandoned->customer_name || $abandoned->customer_phone)
+                                            <span class="font-bold text-neutral-900 block">{{ $abandoned->customer_name ?: 'Customer' }}</span>
+                                            @if($abandoned->customer_phone)
+                                                <a href="tel:{{ $abandoned->customer_phone }}" class="text-[11px] font-bold text-blue-700 hover:underline block">{{ $abandoned->customer_phone }}</a>
+                                            @endif
+                                        @else
+                                            <span class="font-semibold text-neutral-500 block">Guest (No phone)</span>
+                                        @endif
+                                        <span class="text-[10px] text-neutral-400 block">{{ $abandoned->traffic_source }} • {{ $abandoned->reached_checkout_at?->diffForHumans() }}</span>
                                     </td>
                                     <td class="py-3 px-4 text-[11px]">
                                         @if(!empty($abandoned->cart_items_json))
@@ -338,8 +345,13 @@
                                             Checkout visit
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-right font-bold text-red-700 whitespace-nowrap">
-                                        ৳ {{ number_format((float) $abandoned->cart_subtotal, 0) }}
+                                    <td class="py-3 px-4 text-right whitespace-nowrap space-y-1">
+                                        <div class="font-bold text-red-700">৳ {{ number_format((float) $abandoned->cart_subtotal, 0) }}</div>
+                                        @if($abandoned->customer_phone)
+                                            <a href="tel:{{ $abandoned->customer_phone }}" class="inline-block px-2 py-0.5 bg-[#1c1c1c] text-white text-[10px] font-bold uppercase rounded-xs hover:bg-black">
+                                                📞 Call
+                                            </a>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty

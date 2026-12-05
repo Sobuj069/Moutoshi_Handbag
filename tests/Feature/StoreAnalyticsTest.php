@@ -134,4 +134,34 @@ class StoreAnalyticsTest extends TestCase
         $this->assertSame('checkout', $session->highest_stage);
         $this->assertNotNull($session->reached_checkout_at);
     }
+
+    public function test_checkout_draft_captures_customer_phone_and_shows_call_and_whatsapp_in_admin(): void
+    {
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $this->get('/products/'.$product->slug)->assertStatus(200);
+
+        $this->postJson('/analytics/checkout-draft', [
+            'customer_name' => 'Mim Akter',
+            'customer_phone' => '01712349876',
+            'customer_email' => 'mim@gmail.com',
+            'delivery_address' => 'Dhanmondi 27, Dhaka',
+            'product_id' => $product->id,
+            'quantity' => 1,
+        ])->assertStatus(200);
+
+        $session = AnalyticsSession::firstOrFail();
+        $this->assertSame('Mim Akter', $session->customer_name);
+        $this->assertSame('01712349876', $session->customer_phone);
+        $this->assertSame('8801712349876', $session->whatsapp_phone);
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)
+            ->get('/admin/analytics?range=7d')
+            ->assertStatus(200)
+            ->assertSee('Mim Akter')
+            ->assertSee('tel:01712349876', false)
+            ->assertSee('https://wa.me/8801712349876', false)
+            ->assertSee('Dhanmondi 27, Dhaka');
+    }
 }

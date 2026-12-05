@@ -39,6 +39,33 @@
                  get grandTotal() {
                      const price = $store.cart.buyNowProduct ? $store.cart.buyNowProduct.price : 0;
                      return (price * this.qty) + this.deliveryCharge;
+                 },
+                 quickDraftTimer: null,
+                 quickName: '{{ auth()->check() && !auth()->user()->is_admin ? addslashes(auth()->user()->name) : '' }}',
+                 quickPhone: '{{ auth()->check() && !auth()->user()->is_admin ? addslashes((string) auth()->user()->phone) : '' }}',
+                 quickAddress: '',
+                 saveQuickDraft() {
+                     clearTimeout(this.quickDraftTimer);
+                     this.quickDraftTimer = setTimeout(() => {
+                         if (!this.quickPhone.trim() && !this.quickName.trim()) return;
+                         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                         fetch('{{ route("analytics.checkout-draft") }}', {
+                             method: 'POST',
+                             headers: {
+                                 'Content-Type': 'application/json',
+                                 'X-CSRF-TOKEN': token,
+                                 'Accept': 'application/json',
+                             },
+                             body: JSON.stringify({
+                                 customer_name: this.quickName.trim(),
+                                 customer_phone: this.quickPhone.trim(),
+                                 delivery_address: this.quickAddress.trim(),
+                                 product_id: $store.cart.buyNowProduct?.id || null,
+                                 quantity: this.qty,
+                                 variant: $store.cart.buyNowProduct?.selectedVariant || '',
+                             }),
+                         }).catch(() => {});
+                     }, 700);
                  }
              }"
              class="relative bg-white w-full max-w-lg shadow-2xl p-6 md:p-8 border border-neutral-200 max-h-[90vh] overflow-y-auto">
@@ -94,14 +121,14 @@
                 <!-- Customer Name -->
                 <div>
                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Your Full Name / আপনার নাম *</label>
-                    <input type="text" name="customer_name" required placeholder="e.g. Tanzina Akter" 
+                    <input type="text" name="customer_name" x-model="quickName" @input="saveQuickDraft()" @blur="saveQuickDraft()" required placeholder="e.g. Tanzina Akter" 
                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
                 </div>
 
                 <!-- Phone Number -->
                 <div>
                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Mobile Number / মোবাইল নাম্বার *</label>
-                    <input type="tel" name="customer_phone" required placeholder="01XXXXXXXXX" 
+                    <input type="tel" name="customer_phone" x-model="quickPhone" @input="saveQuickDraft()" @blur="saveQuickDraft()" required placeholder="01XXXXXXXXX" 
                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
                 </div>
 
@@ -141,7 +168,7 @@
                 <!-- Full Address -->
                 <div>
                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Full Delivery Address / সম্পূর্ণ ঠিকানা *</label>
-                    <textarea name="delivery_address" required rows="2" placeholder="House, Road, Area, District" 
+                    <textarea name="delivery_address" x-model="quickAddress" @input="saveQuickDraft()" @blur="saveQuickDraft()" required rows="2" placeholder="House, Road, Area, District" 
                               class="w-full text-xs px-3.5 py-2 border border-neutral-300 focus:outline-none focus:border-black"></textarea>
                 </div>
 

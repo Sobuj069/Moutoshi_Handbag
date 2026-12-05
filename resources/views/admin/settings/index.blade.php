@@ -535,12 +535,28 @@
                             কাস্টমাররা লগইন করার সময় তাদের Gmail-এ ৬ সংখ্যার ভেরিফিকেশন কোড পাঠানোর জন্য আপনার Gmail এবং Google App Password বসান।
                         </p>
                     </div>
-                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ !empty($settings['mail_username']) && !empty($settings['mail_password']) ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
-                        {{ !empty($settings['mail_username']) && !empty($settings['mail_password']) ? '✓ Gmail SMTP Active' : '⚠ Not Configured' }}
+                    @php
+                        $mailReady = (($settings['mail_provider'] ?? 'smtp') === 'brevo')
+                            ? (!empty($settings['mail_username']) && !empty($settings['brevo_api_key']))
+                            : (!empty($settings['mail_username']) && !empty($settings['mail_password']));
+                    @endphp
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ $mailReady ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                        {{ $mailReady ? '✓ Email Delivery Active' : '⚠ Not Configured' }}
                     </span>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Email Delivery Method</label>
+                        <select name="mail_provider" id="mail_provider_input" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-semibold">
+                            <option value="smtp" {{ ($settings['mail_provider'] ?? 'smtp') === 'smtp' ? 'selected' : '' }}>
+                                Gmail SMTP (IPv4 Forced + Auto Port 587 / 465 Fallback)
+                            </option>
+                            <option value="brevo" {{ ($settings['mail_provider'] ?? '') === 'brevo' ? 'selected' : '' }}>
+                                Brevo HTTPS API (Port 443 — Free 300/day, Never Blocked by Hosting Firewall)
+                            </option>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMTP Host</label>
                         <input type="text" name="mail_host" id="mail_host_input" value="{{ $settings['mail_host'] ?? 'smtp.gmail.com' }}"
@@ -554,8 +570,8 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Encryption</label>
                         <select name="mail_encryption" id="mail_encryption_input" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
-                            <option value="tls" {{ ($settings['mail_encryption'] ?? 'tls') === 'tls' ? 'selected' : '' }}>TLS (Port 587 — Recommended)</option>
-                            <option value="ssl" {{ ($settings['mail_encryption'] ?? '') === 'ssl' ? 'selected' : '' }}>SSL (Port 465)</option>
+                            <option value="tls" {{ ($settings['mail_encryption'] ?? 'tls') === 'tls' ? 'selected' : '' }}>TLS (Port 587 — Auto Fallback 465)</option>
+                            <option value="ssl" {{ ($settings['mail_encryption'] ?? '') === 'ssl' ? 'selected' : '' }}>SSL (Port 465 — Auto Fallback 587)</option>
                         </select>
                     </div>
                     <div>
@@ -565,7 +581,7 @@
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Gmail 16-Digit App Password *</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Gmail 16-Digit App Password</label>
                         <div class="relative">
                             <input type="password" name="mail_password" id="mail_password_input" value="{{ $settings['mail_password'] ?? '' }}"
                                    autocomplete="new-password"
@@ -574,9 +590,21 @@
                             <button type="button" onclick="toggleFieldVisibility('mail_password_input')"
                                     class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
                         </div>
-                        <span class="text-[10px] text-neutral-500 mt-1 block">Google Account → Security → 2-Step Verification → App passwords</span>
+                        <span class="text-[10px] text-neutral-500 mt-1 block">Required when using Gmail SMTP</span>
                     </div>
                     <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Brevo API Key (If using Brevo HTTPS)</label>
+                        <div class="relative">
+                            <input type="password" name="brevo_api_key" id="brevo_api_key_input" value="{{ $settings['brevo_api_key'] ?? '' }}"
+                                   autocomplete="new-password"
+                                   placeholder="xkeysib-..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('brevo_api_key_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                        <span class="text-[10px] text-neutral-500 mt-1 block">Free at brevo.com → SMTP &amp; API → API Keys</span>
+                    </div>
+                    <div class="md:col-span-3">
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">From Name</label>
                         <input type="text" name="mail_from_name" id="mail_from_name_input" value="{{ $settings['mail_from_name'] ?? 'Moutoshi Handbag' }}"
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
@@ -975,6 +1003,8 @@
                 },
                 body: JSON.stringify({
                     test_email: testTo,
+                    mail_provider: document.getElementById('mail_provider_input').value,
+                    brevo_api_key: document.getElementById('brevo_api_key_input').value.trim(),
                     mail_host: document.getElementById('mail_host_input').value.trim(),
                     mail_port: document.getElementById('mail_port_input').value.trim(),
                     mail_encryption: document.getElementById('mail_encryption_input').value,

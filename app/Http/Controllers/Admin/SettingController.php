@@ -58,7 +58,9 @@ class SettingController extends Controller
             'fb_default_status',
             // Fraud Checker Settings
             'bdcourier_api_key',
-            // Gmail / SMTP Email Verification Settings
+            // Gmail / SMTP & Brevo Email Verification Settings
+            'mail_provider',
+            'brevo_api_key',
             'mail_host',
             'mail_port',
             'mail_encryption',
@@ -199,6 +201,8 @@ class SettingController extends Controller
         ]);
 
         $overrides = [
+            'mail_provider' => $request->input('mail_provider', 'smtp'),
+            'brevo_api_key' => $request->input('brevo_api_key'),
             'mail_host' => $request->input('mail_host', 'smtp.gmail.com'),
             'mail_port' => $request->input('mail_port', 587),
             'mail_encryption' => $request->input('mail_encryption', 'tls'),
@@ -210,11 +214,13 @@ class SettingController extends Controller
 
         $result = $mailService->testSmtpConnection((string) $request->input('test_email'), $overrides);
 
-        if ($result['success'] && ! empty($overrides['mail_username']) && ! empty($overrides['mail_password'])) {
+        if ($result['success']) {
             foreach ($overrides as $k => $v) {
-                Setting::set($k, (string) $v);
+                if ($v !== null) {
+                    Setting::set($k, (string) $v);
+                }
             }
-            $result['message'] .= ' (SMTP settings saved!)';
+            $result['message'] .= ' (Email settings saved!)';
         }
 
         return response()->json($result);

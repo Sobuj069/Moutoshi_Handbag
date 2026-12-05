@@ -253,10 +253,182 @@
                 </div>
             </div>
 
-            <!-- 7. Media & Storage Fix -->
+            <!-- 7. Facebook Page Auto-Sync Settings -->
+            <div id="facebook-section" class="bg-blue-50/40 border border-blue-200 p-6 rounded-xs">
+                <input type="hidden" name="fb_settings_present" value="1">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-blue-200/80 mb-4 gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                            7. FACEBOOK PAGE AUTO-SYNC (ফেসবুক থেকে অটো প্রোডাক্ট আপলোড)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-0.5">
+                            Automatically import new handbag posts &amp; full-resolution photos from your Moutoshi Handbag Facebook Page using Graph API + Gemini AI.
+                        </p>
+                    </div>
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ !empty($settings['fb_page_access_token']) ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                        {{ !empty($settings['fb_page_access_token']) ? '✓ Page Token Active' : '⚠ Missing Token' }}
+                    </span>
+                </div>
+
+                <div class="space-y-4">
+                    <label class="flex items-center gap-3 p-3 bg-white border border-blue-200 rounded-xs cursor-pointer">
+                        <input type="checkbox" name="fb_sync_enabled" value="1"
+                               {{ ($settings['fb_sync_enabled'] ?? '1') === '1' ? 'checked' : '' }}
+                               class="w-4 h-4 rounded-xs text-blue-600 focus:ring-0">
+                        <div>
+                            <span class="block text-xs font-bold text-neutral-900 uppercase">Enable Automatic Facebook Page Sync</span>
+                            <span class="block text-[10px] text-neutral-500">Allow Real-time Webhooks &amp; 5-minute background scheduler to pull new bag posts automatically.</span>
+                        </div>
+                    </label>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Facebook Graph Page ID *
+                            </label>
+                            <input type="text" name="fb_page_id" id="fb_page_id_input" value="{{ $settings['fb_page_id'] ?? '316458661552447' }}"
+                                   placeholder="e.g. 316458661552447"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <span class="text-[10px] text-neutral-500 mt-1 block">Moutoshi Handbag Graph Page ID (`316458661552447`).</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Meta App ID *
+                            </label>
+                            <input type="text" name="fb_app_id" id="fb_app_id_input" value="{{ $settings['fb_app_id'] ?? '2115193625848507' }}"
+                                   placeholder="Meta App ID"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Meta App Secret
+                            </label>
+                            <input type="password" name="fb_app_secret" id="fb_app_secret_input" value="{{ $settings['fb_app_secret'] ?? '' }}"
+                                   placeholder="Used for webhook verification & token exchange"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Never-Expiring Page Access Token *
+                            </label>
+                            <input type="password" name="fb_page_access_token" id="fb_page_token_input" value="{{ $settings['fb_page_access_token'] ?? '' }}"
+                                   placeholder="EAA..."
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Post Filter Mode
+                            </label>
+                            <select name="fb_filter_mode" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                                <option value="product_only" {{ ($settings['fb_filter_mode'] ?? 'product_only') === 'product_only' ? 'selected' : '' }}>
+                                    🤖 AI Smart Filter (Only Handbag/Product Posts)
+                                </option>
+                                <option value="all_posts" {{ ($settings['fb_filter_mode'] ?? '') === 'all_posts' ? 'selected' : '' }}>
+                                    📸 Import All Posts with Photos
+                                </option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Imported Product Visibility
+                            </label>
+                            <select name="fb_default_status" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                                <option value="active" {{ ($settings['fb_default_status'] ?? 'active') === 'active' ? 'selected' : '' }}>
+                                    ✅ Active Immediately (Publish Live on Website)
+                                </option>
+                                <option value="draft" {{ ($settings['fb_default_status'] ?? '') === 'draft' ? 'selected' : '' }}>
+                                    ⏸️ Draft (Review &amp; Set Price Before Publishing)
+                                </option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Webhook Verify Token
+                            </label>
+                            <input type="text" name="fb_webhook_verify_token" value="{{ $settings['fb_webhook_verify_token'] ?? 'moutoshi_fb_verify_2026' }}"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                                Webhook Callback URL (For Live HTTPS Site)
+                            </label>
+                            <input type="text" readonly value="{{ url('/webhooks/facebook') }}"
+                                   onclick="this.select(); document.execCommand('copy');"
+                                   title="Click to copy"
+                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-neutral-100 text-neutral-700 font-mono cursor-pointer">
+                            <span class="text-[10px] text-neutral-500 mt-1 block">Subscribe to <strong>Page → feed</strong> in Meta Webhooks for instant real-time sync.</span>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="pt-3 border-t border-blue-200/80 flex flex-wrap items-center gap-3">
+                        <button type="button" id="btnTestFacebook"
+                                class="px-4 py-2 bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs flex items-center gap-2 cursor-pointer">
+                            Test Facebook Connection
+                        </button>
+                        <button type="button" id="btnSyncFacebookNow"
+                                class="px-4 py-2 bg-blue-700 text-white text-xs font-bold uppercase tracking-wider hover:bg-blue-600 transition rounded-xs flex items-center gap-2 cursor-pointer">
+                            📘 Sync New Posts Now
+                        </button>
+                        <span id="fbSyncStatus" class="text-xs font-medium text-neutral-700"></span>
+                    </div>
+
+                    <div id="fbSyncResult" class="hidden p-3 text-xs rounded-xs border"></div>
+
+                    <!-- Optional Token Exchanger Helper -->
+                    <details class="bg-white border border-blue-200/80 rounded-xs p-3 text-xs">
+                        <summary class="cursor-pointer font-bold text-blue-900 uppercase tracking-wider text-[11px]">
+                            🔄 Convert a Short-Lived User Token → Never-Expiring Page Token
+                        </summary>
+                        <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="fb_short_user_token_input" placeholder="Paste short-lived Graph API Explorer token here..."
+                                   class="flex-1 text-xs px-3 py-2 border border-neutral-300 rounded-xs font-mono">
+                            <button type="button" id="btnExchangeFbToken"
+                                    class="px-4 py-2 bg-blue-800 hover:bg-blue-700 text-white text-xs font-bold uppercase rounded-xs shrink-0 cursor-pointer">
+                                Exchange &amp; Save Forever
+                            </button>
+                        </div>
+                    </details>
+
+                    @if(!empty($fbSyncLogs) && $fbSyncLogs->count() > 0)
+                        <div class="bg-white border border-neutral-200 rounded-xs overflow-hidden">
+                            <div class="px-3.5 py-2 bg-neutral-100 border-b border-neutral-200 text-[10px] font-bold uppercase tracking-wider text-neutral-700">
+                                Recent Facebook Sync History
+                            </div>
+                            <div class="divide-y divide-neutral-100 max-h-52 overflow-y-auto text-[11px]">
+                                @foreach($fbSyncLogs as $log)
+                                    <div class="px-3.5 py-2 flex items-center justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <span class="inline-block px-1.5 py-0.2 rounded-xs font-bold uppercase text-[9px] mr-1.5
+                                                {{ $log->status === 'imported' ? 'bg-green-100 text-green-800' : ($log->status === 'skipped' ? 'bg-neutral-200 text-neutral-700' : 'bg-red-100 text-red-800') }}">
+                                                {{ $log->status }}
+                                            </span>
+                                            <span class="font-medium text-neutral-800 truncate">{{ $log->caption_excerpt ?: $log->fb_post_id }}</span>
+                                            <span class="block text-[10px] text-neutral-500">{{ $log->reason }}</span>
+                                        </div>
+                                        @if($log->product)
+                                            <a href="{{ route('admin.products.edit', $log->product->id) }}" class="text-blue-700 hover:underline font-bold shrink-0">Edit Product</a>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <!-- 8. Media & Storage Fix -->
             <div>
                 <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans pb-3 border-b border-neutral-200 mb-4 flex items-center justify-between">
-                    <span>7. STORAGE & IMAGE SYNC (cPanel ও হোস্টিং মিডিয়া সমাধান)</span>
+                    <span>8. STORAGE & IMAGE SYNC (cPanel ও হোস্টিং মিডিয়া সমাধান)</span>
                     <span class="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 border border-emerald-200 rounded-full font-bold">1-Click Fix</span>
                 </h3>
                 <div class="bg-neutral-50 p-4 border border-neutral-200 rounded-xs space-y-3">
@@ -440,6 +612,141 @@
                 resultBox.classList.remove('hidden');
                 resultBox.className = 'mt-3 p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
                 resultBox.innerText = 'Sync failed: ' + err.message;
+            });
+        });
+
+        // Facebook Test Connection
+        document.getElementById('btnTestFacebook')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('fbSyncStatus');
+            const resultEl = document.getElementById('fbSyncResult');
+            btn.disabled = true;
+            statusEl.innerText = 'Checking Facebook Graph API...';
+            resultEl.classList.add('hidden');
+
+            fetch('{{ route("admin.settings.test-facebook") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    fb_app_id: document.getElementById('fb_app_id_input').value,
+                    fb_app_secret: document.getElementById('fb_app_secret_input').value,
+                    fb_page_id: document.getElementById('fb_page_id_input').value,
+                    fb_page_access_token: document.getElementById('fb_page_token_input').value,
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? '✓ Connected' : '✕ Failed';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
+                resultEl.innerText = data.message;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
+            });
+        });
+
+        // Facebook Sync Now
+        document.getElementById('btnSyncFacebookNow')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('fbSyncStatus');
+            const resultEl = document.getElementById('fbSyncResult');
+            btn.disabled = true;
+            btn.innerText = 'Syncing Posts & High-Res Photos...';
+            statusEl.innerText = 'Fetching posts from Facebook & analyzing with Gemini AI...';
+            resultEl.classList.add('hidden');
+
+            fetch('{{ route("admin.products.facebook-sync") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ limit: 10 })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerText = '📘 Sync New Posts Now';
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? '✓ Done' : '✕ Error';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800');
+                let html = `<p class="font-bold">${data.message}</p>`;
+                if (data.details && data.details.length > 0) {
+                    html += '<ul class="mt-2 list-disc list-inside space-y-0.5 text-[11px]">';
+                    data.details.forEach(item => {
+                        html += `<li><strong>[${item.status.toUpperCase()}]</strong> ${item.title || item.fb_post_id} — ${item.message}</li>`;
+                    });
+                    html += '</ul>';
+                }
+                resultEl.innerHTML = html;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerText = '📘 Sync New Posts Now';
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
+            });
+        });
+
+        // Exchange User Token for Never-Expiring Page Token
+        document.getElementById('btnExchangeFbToken')?.addEventListener('click', function() {
+            const userToken = document.getElementById('fb_short_user_token_input').value.trim();
+            if (!userToken) {
+                alert('Please paste a User Access Token first.');
+                return;
+            }
+            const btn = this;
+            const statusEl = document.getElementById('fbSyncStatus');
+            const resultEl = document.getElementById('fbSyncResult');
+            btn.disabled = true;
+            statusEl.innerText = 'Exchanging token...';
+
+            fetch('{{ route("admin.settings.exchange-facebook-token") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    user_token: userToken,
+                    fb_app_id: document.getElementById('fb_app_id_input').value,
+                    fb_app_secret: document.getElementById('fb_app_secret_input').value,
+                    fb_page_id: document.getElementById('fb_page_id_input').value,
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                if (data.success) {
+                    document.getElementById('fb_page_id_input').value = data.page_id;
+                    document.getElementById('fb_page_token_input').value = data.page_access_token;
+                    statusEl.innerText = '✓ Permanent Token Saved!';
+                    resultEl.className = 'p-3 text-xs rounded-xs border bg-green-50 border-green-200 text-green-800 font-semibold';
+                    resultEl.innerText = data.message;
+                } else {
+                    statusEl.innerText = '✕ Exchange Failed';
+                    resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                    resultEl.innerText = data.message;
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
             });
         });
     </script>

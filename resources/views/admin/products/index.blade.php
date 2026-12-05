@@ -22,6 +22,37 @@
             this.allSelected = (this.selected.length === this.allIds.length && this.allIds.length > 0);
         },
 
+        // Facebook Sync State
+        fbSyncing: false,
+        fbSyncMessage: '',
+
+        syncFacebookPage() {
+            this.fbSyncing = true;
+            this.fbSyncMessage = '';
+
+            fetch('{{ route("admin.products.facebook-sync") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ limit: 10 })
+            })
+            .then(res => res.json())
+            .then(res => {
+                this.fbSyncing = false;
+                alert(res.message || 'Facebook sync completed.');
+                if (res.success && res.imported > 0) {
+                    window.location.reload();
+                }
+            })
+            .catch(err => {
+                this.fbSyncing = false;
+                alert('Facebook sync failed: ' + err.message);
+            });
+        },
+
         // AI Import Modal State
         aiModalOpen: false,
         aiUrl: '',
@@ -129,8 +160,13 @@
                 </form>
             </div>
 
-            <!-- Action Buttons: AI Import & Add Product -->
-            <div class="flex items-center gap-2 shrink-0">
+            <!-- Action Buttons: Facebook Sync, AI Import & Add Product -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" @click="syncFacebookPage()" :disabled="fbSyncing"
+                        class="px-4 py-2.5 bg-blue-700 hover:bg-blue-600 disabled:opacity-60 text-white text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer">
+                    <span x-text="fbSyncing ? 'Syncing FB...' : '📘 Sync FB Page'"></span>
+                </button>
+
                 <button type="button" @click="aiModalOpen = true"
                         class="px-4 py-2.5 bg-gradient-to-r from-indigo-700 to-indigo-600 hover:from-indigo-600 hover:to-indigo-500 text-white text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer">
                     <svg class="w-3.5 h-3.5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>

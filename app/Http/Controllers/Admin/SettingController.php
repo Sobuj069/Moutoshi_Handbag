@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\FacebookSyncLog;
 use App\Models\Setting;
+use App\Services\FacebookPageSyncService;
 use App\Services\PathaoService;
 use App\Services\ProductAiImportService;
 use Illuminate\Http\Request;
@@ -13,7 +15,8 @@ class SettingController extends Controller
     public function index()
     {
         $settings = Setting::pluck('value', 'key')->toArray();
-        return view('admin.settings.index', compact('settings'));
+        $fbSyncLogs = FacebookSyncLog::with('product')->latest()->take(10)->get();
+        return view('admin.settings.index', compact('settings', 'fbSyncLogs'));
     }
 
     public function update(Request $request)
@@ -42,12 +45,24 @@ class SettingController extends Controller
             'pathao_store_id',
             // Google Gemini AI Key
             'gemini_api_key',
+            // Facebook Auto-Sync Settings
+            'fb_app_id',
+            'fb_app_secret',
+            'fb_page_id',
+            'fb_page_access_token',
+            'fb_webhook_verify_token',
+            'fb_filter_mode',
+            'fb_default_status',
         ];
 
         foreach ($keys as $key) {
             if ($request->has($key)) {
                 Setting::set($key, $request->input($key));
             }
+        }
+
+        if ($request->has('fb_settings_present')) {
+            Setting::set('fb_sync_enabled', $request->boolean('fb_sync_enabled') ? '1' : '0');
         }
 
         if ($request->hasFile('logo_file')) {
@@ -95,6 +110,44 @@ class SettingController extends Controller
         }
 
         return back()->with('error', $result['message']);
+    }
+
+    public function testFacebook(Request $request, FacebookPageSyncService $fbService)
+    {
+        $result = $fbService->testConnection([
+            'app_id' => $request->input('fb_app_id'),
+            'app_secret' => $request->input('fb_app_secret'),
+            'page_id' => $request->input('fb_page_id'),
+            'page_access_token' => $request->input('fb_page_access_token'),
+        ]);
+
+        return response()->json($result);
+    }
+
+    public function exchangeFacebookToken(Request $request, FacebookPageSyncService $fbService)
+    {
+        $request->validate([
+            'user_token' => 'required|string',
+            'fb_app_id' => 'required|string',
+            'fb_app_secret' => 'required|string',
+            'fb_page_id' => 'nullable|string',
+        ]);
+
+        $result = $fbService->exchangeForNeverExpiringToken(
+            $request->input('user_token'),
+            $request->input('fb_app_id'),
+            $request->input('fb_app_secret'),
+            (string) $request->input('fb_page_id', '')
+        );
+
+        if ($result['success']) {
+            Setting::set('fb_app_id', $request->input('fb_app_id'));
+            Setting::set('fb_app_secret', $request->input('fb_app_secret'));
+            Setting::set('fb_page_id', $result['page_id']);
+            Setting::set('fb_page_access_token', $result['page_access_token']);
+        }
+
+        return response()->json($result);
     }
 
     public function syncStorage(Request $request)

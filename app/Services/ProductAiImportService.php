@@ -529,7 +529,7 @@ class ProductAiImportService
     /**
      * Download candidate images and verify high resolution (>= 300x300 px) with content deduplication.
      */
-    protected function downloadHighQualityImages(array $candidates): array
+    public function downloadHighQualityImages(array $candidates): array
     {
         $downloaded = [];
         $seenContentHashes = [];
@@ -666,50 +666,9 @@ Return ONLY a valid JSON object matching this exact schema:
   \"description\": \"String\"
 }";
 
-        $payload = [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $prompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-                'temperature' => 0.4,
-            ]
-        ];
-
-        // Attempt models with automatic fallback
-        foreach ($this->models as $model) {
-            $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($this->apiKey);
-
-            $ch = curl_init($apiUrl);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-            curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                'Content-Type: application/json',
-            ]);
-            curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 6);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            $res = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode === 200 && $res) {
-                $decoded = json_decode($res, true);
-                $text = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
-                if ($text) {
-                    $json = json_decode($text, true);
-                    if (is_array($json) && !empty($json['title'])) {
-                        return $json;
-                    }
-                }
-            } else {
-                Log::warning("Gemini AI model {$model} returned HTTP {$httpCode}: " . substr((string) $res, 0, 200));
-            }
+        $json = $this->callGeminiJson($prompt, 0.4);
+        if (is_array($json) && !empty($json['title'])) {
+            return $json;
         }
 
         // Fallback default if AI endpoints are all unreachable
@@ -725,6 +684,60 @@ Return ONLY a valid JSON object matching this exact schema:
             'short_description' => 'Aesthetic handcrafted bag designed for everyday elegance and versatile functionality.',
             'description' => 'Crafted with premium high-density canvas and reinforced stitching, this versatile bag is perfect for university, work, and casual weekend outings.',
         ];
+    }
+
+    /**
+     * Call Gemini API across configured fallback models and return decoded JSON array.
+     */
+    public function callGeminiJson(string $prompt, float $temperature = 0.4): ?array
+    {
+        $payload = [
+            'contents' => [
+                [
+                    'parts' => [
+                        ['text' => $prompt]
+                    ]
+                ]
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => $temperature,
+            ]
+        ];
+
+        // Attempt models with automatic fallback
+        foreach ($this->models as $model) {
+            $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($this->apiKey);
+
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+            ]);
+            curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            $res = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($httpCode === 200 && $res) {
+                $decoded = json_decode($res, true);
+                $text = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                if ($text) {
+                    $json = json_decode($text, true);
+                    if (is_array($json)) {
+                        return $json;
+                    }
+                }
+            } else {
+                Log::warning("Gemini AI model {$model} returned HTTP {$httpCode}: " . substr((string) $res, 0, 200));
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -22,6 +22,8 @@ class Product extends Model
         'compare_at_price',
         'stock',
         'primary_image',
+        'fb_post_id',
+        'fb_permalink',
         'is_featured',
         'is_sale',
         'is_new',

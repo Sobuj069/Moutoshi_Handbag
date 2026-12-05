@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Services\FacebookPageSyncService;
 use App\Services\ProductAiImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -88,6 +89,24 @@ class ProductController extends Controller
             'redirect_url' => route('admin.products.index'),
             'product' => $product,
         ]);
+    }
+
+    public function facebookSync(Request $request, FacebookPageSyncService $fbService)
+    {
+        $limit = (int) $request->input('limit', 10);
+        $ignoreFilter = $request->boolean('ignore_filter', false);
+
+        $result = $fbService->syncRecentPosts($limit, $ignoreFilter);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json($result);
+        }
+
+        if ($result['success']) {
+            return back()->with('success', $result['message']);
+        }
+
+        return back()->with('error', $result['message']);
     }
 
     public function store(Request $request)

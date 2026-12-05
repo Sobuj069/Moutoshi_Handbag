@@ -10,6 +10,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CustomerAuthController;
+use App\Http\Controllers\Webhook\FacebookWebhookController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
@@ -47,6 +48,10 @@ Route::post('/quick-checkout', [CheckoutController::class, 'quickOrder'])->name(
 
 // Order Confirmation & Tracking
 Route::get('/order-success/{orderNumber}', [OrderController::class, 'success'])->name('order.success');
+
+// Meta / Facebook Page Real-Time Webhook
+Route::get('/webhooks/facebook', [FacebookWebhookController::class, 'verify'])->name('webhooks.facebook.verify');
+Route::post('/webhooks/facebook', [FacebookWebhookController::class, 'handle'])->name('webhooks.facebook.handle');
 Route::get('/pages/track-my-order', [OrderController::class, 'track'])->name('order.track');
 Route::get('/track-order', [OrderController::class, 'track']);
 
@@ -96,6 +101,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Products
     Route::post('products/ai-import/analyze', [AdminProductController::class, 'aiImportAnalyze'])->name('products.ai-import.analyze');
     Route::post('products/ai-import/quick-create', [AdminProductController::class, 'aiImportQuickCreate'])->name('products.ai-import.quick-create');
+    Route::post('products/facebook-sync', [AdminProductController::class, 'facebookSync'])->name('products.facebook-sync');
     Route::post('products/bulk-action', [AdminProductController::class, 'bulkAction'])->name('products.bulk-action');
     Route::delete('products/gallery/{image}', [AdminProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
     Route::resource('products', AdminProductController::class);
@@ -122,6 +128,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/sync-storage', [AdminSettingController::class, 'syncStorage'])->name('settings.sync-storage');
     Route::post('/settings/test-pathao', [AdminSettingController::class, 'testPathao'])->name('settings.test-pathao');
     Route::post('/settings/test-gemini', [AdminSettingController::class, 'testGemini'])->name('settings.test-gemini');
+    Route::post('/settings/test-facebook', [AdminSettingController::class, 'testFacebook'])->name('settings.test-facebook');
+    Route::post('/settings/exchange-facebook-token', [AdminSettingController::class, 'exchangeFacebookToken'])->name('settings.exchange-facebook-token');
 });
 
 /*

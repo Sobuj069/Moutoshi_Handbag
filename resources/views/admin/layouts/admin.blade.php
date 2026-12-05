@@ -49,18 +49,24 @@
                 transform: none !important;
                 flex-shrink: 0 !important;
                 display: flex !important;
-                transition: width 0.25s ease-in-out, margin-left 0.25s ease-in-out;
+                transition: width 0.25s ease-in-out, opacity 0.2s ease-in-out;
             }
             #admin-sidebar.sidebar-open {
                 width: 16rem !important;
                 margin-left: 0 !important;
+                opacity: 1 !important;
                 visibility: visible !important;
             }
             #admin-sidebar:not(.sidebar-open) {
                 width: 0 !important;
-                margin-left: -16rem !important;
+                min-width: 0 !important;
+                margin-left: 0 !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                opacity: 0 !important;
                 visibility: hidden !important;
                 overflow: hidden !important;
+                pointer-events: none !important;
             }
             .admin-drawer-backdrop {
                 display: none !important;
@@ -81,7 +87,7 @@
         <!-- Sidebar (Permanent on Desktop >= 1024px, Slide drawer on Mobile < 1024px) -->
         <aside id="admin-sidebar"
                :class="sidebarOpen ? 'sidebar-open' : ''"
-               class="w-64 bg-[#1c1c1c] text-white flex flex-col justify-between shrink-0 shadow-2xl">
+               class="sidebar-open w-64 bg-[#1c1c1c] text-white flex flex-col justify-between shrink-0 shadow-2xl">
             <div>
                 <!-- Admin Header -->
                 <div class="h-16 lg:h-20 flex items-center justify-between px-6 border-b border-neutral-800">

@@ -14,7 +14,7 @@
         $catSeoPct = $seoStatus['total_categories'] > 0 ? round(($seoStatus['categories_with_seo'] / $seoStatus['total_categories']) * 100) : 0;
     @endphp
 
-    <div class="space-y-6">
+    <div class="max-w-[1600px] mx-auto space-y-6">
 
         <!-- Executive Hero Banner (High-Contrast Dark Obsidian & Gold) -->
         <div class="rounded-xl p-6 text-white shadow-md border border-neutral-800"
@@ -147,7 +147,7 @@
 
         <!-- Charts Row 1: Revenue & Visitors Combo Chart + Order Status Doughnut -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-8 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
+            <div class="lg:col-span-8 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-neutral-100">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">
@@ -164,7 +164,7 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-4 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between">
+            <div class="lg:col-span-4 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between">
                 <div class="pb-3 mb-3 border-b border-neutral-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">ORDER STATUS BREAKDOWN</h3>
@@ -191,7 +191,7 @@
 
         <!-- Charts Row 2: 7-Day Customer Journey Funnel + Traffic Sources -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
+            <div class="lg:col-span-7 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-4 mb-4 border-b border-neutral-100">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">
@@ -206,7 +206,7 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-5 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between">
+            <div class="lg:col-span-5 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between">
                 <div class="pb-3 mb-3 border-b border-neutral-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">TRAFFIC SOURCES ({{ $days }}D)</h3>
@@ -232,7 +232,7 @@
 
         <!-- Charts Row 3: Bag Catalog by Category Bar Chart + SEO Health & Search Terms -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
+            <div class="lg:col-span-7 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-4 mb-4 border-b border-neutral-100">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">TOP BAG CATEGORIES INVENTORY</h3>
@@ -245,7 +245,7 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-5 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between space-y-5">
+            <div class="lg:col-span-5 min-w-0 bg-white rounded-xl border border-neutral-200/90 p-6 shadow-xs flex flex-col justify-between space-y-5">
                 <div>
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-neutral-100">
                         <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">SEO HEALTH &amp; SEARCH TERMS</h3>

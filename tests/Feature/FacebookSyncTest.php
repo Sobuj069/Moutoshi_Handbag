@@ -269,4 +269,76 @@ class FacebookSyncTest extends TestCase
             'token_expiry' => 'Never Expires (Permanent Page Token)',
         ]);
     }
+
+    public function test_facebook_sync_respects_draft_visibility_setting(): void
+    {
+        $admin = User::where('email', 'admin@thepatchee.com')->first();
+        $category = Category::first();
+
+        Http::fake([
+            'https://graph.facebook.com/v21.0/316458661552447/published_posts*' => Http::response([
+                'data' => [
+                    [
+                        'id' => '316458661552447_DRAFT001',
+                        'message' => 'নতুন ক্যানভাস ব্যাগ আসছে! প্রাইস ৯৫০ টাকা।',
+                        'created_time' => '2026-12-01T10:00:00+0000',
+                        'permalink_url' => 'https://www.facebook.com/316458661552447/posts/DRAFT001',
+                        'attachments' => [
+                            'data' => [
+                                [
+                                    'media_type' => 'photo',
+                                    'target' => ['id' => 'PHOTO_DRAFT_1'],
+                                    'media' => ['image' => ['src' => 'https://cdn.example.com/draft1.jpg']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://graph.facebook.com/v21.0/PHOTO_DRAFT_1*' => Http::response([
+                'images' => [
+                    ['width' => 1200, 'height' => 1500, 'source' => 'https://cdn.example.com/hq_draft_1.jpg'],
+                ],
+            ], 200),
+        ]);
+
+        $mockAi = Mockery::mock(ProductAiImportService::class);
+        $mockAi->shouldReceive('callGeminiJson')->once()->andReturn([
+            'is_product' => true,
+            'skip_reason' => '',
+            'title' => 'Moutoshi Draft Review Bag',
+            'category_id' => $category->id,
+            'category_name' => $category->name,
+            'price' => 950,
+            'compare_at_price' => 1300,
+            'variants' => 'Black',
+            'short_description' => 'Draft test bag.',
+            'description' => 'Draft test bag description.',
+        ]);
+        $mockAi->shouldReceive('downloadHighQualityImages')->once()->andReturn([
+            [
+                'path' => 'products/fb_draft_1.jpg',
+                'url' => '/storage/products/fb_draft_1.jpg',
+                'width' => 1200,
+                'height' => 1500,
+                'mime' => 'image/jpeg',
+                'bytes' => 180000,
+            ],
+        ]);
+        $this->app->instance(ProductAiImportService::class, $mockAi);
+
+        $resp = $this->actingAs($admin)->postJson('/admin/products/facebook-sync', [
+            'limit' => 5,
+            'fb_default_status' => 'draft',
+            'fb_filter_mode' => 'product_only',
+        ]);
+
+        $resp->assertStatus(200);
+        $resp->assertJson(['success' => true, 'imported' => 1]);
+
+        $product = Product::where('fb_post_id', '316458661552447_DRAFT001')->first();
+        $this->assertNotNull($product);
+        $this->assertFalse($product->is_active);
+        $this->assertEquals('draft', Setting::get('fb_default_status'));
+    }
 }

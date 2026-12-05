@@ -324,7 +324,7 @@
                             <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                                 Post Filter Mode
                             </label>
-                            <select name="fb_filter_mode" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            <select name="fb_filter_mode" id="fb_filter_mode_select" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
                                 <option value="product_only" {{ ($settings['fb_filter_mode'] ?? 'product_only') === 'product_only' ? 'selected' : '' }}>
                                     🤖 AI Smart Filter (Only Handbag/Product Posts)
                                 </option>
@@ -338,7 +338,7 @@
                             <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                                 Imported Product Visibility
                             </label>
-                            <select name="fb_default_status" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            <select name="fb_default_status" id="fb_default_status_select" class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
                                 <option value="active" {{ ($settings['fb_default_status'] ?? 'active') === 'active' ? 'selected' : '' }}>
                                     ✅ Active Immediately (Publish Live on Website)
                                 </option>
@@ -672,7 +672,11 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': '{{ csrf_token() }}'
                 },
-                body: JSON.stringify({ limit: 10 })
+                body: JSON.stringify({
+                    limit: 10,
+                    fb_filter_mode: document.getElementById('fb_filter_mode_select')?.value,
+                    fb_default_status: document.getElementById('fb_default_status_select')?.value,
+                })
             })
             .then(r => r.json())
             .then(data => {

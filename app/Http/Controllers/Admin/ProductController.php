@@ -93,6 +93,13 @@ class ProductController extends Controller
 
     public function facebookSync(Request $request, FacebookPageSyncService $fbService)
     {
+        if ($request->filled('fb_default_status') && in_array($request->fb_default_status, ['active', 'draft'], true)) {
+            \App\Models\Setting::set('fb_default_status', $request->fb_default_status);
+        }
+        if ($request->filled('fb_filter_mode') && in_array($request->fb_filter_mode, ['product_only', 'all_posts'], true)) {
+            \App\Models\Setting::set('fb_filter_mode', $request->fb_filter_mode);
+        }
+
         $limit = (int) $request->input('limit', 10);
         $ignoreFilter = $request->boolean('ignore_filter', false);
 

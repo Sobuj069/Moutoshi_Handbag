@@ -125,12 +125,19 @@
                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
                 </div>
 
-                <!-- Phone Number -->
-                <div>
-                    <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Mobile Number / মোবাইল নাম্বার *</label>
-                    <input type="tel" name="customer_phone" x-model="quickPhone" @input="saveQuickDraft()" @blur="saveQuickDraft()" required placeholder="01XXXXXXXXX" 
-                           class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
-                </div>
+                 <!-- Phone Number -->
+                 <div>
+                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Mobile Number (WhatsApp) / মোবাইল নাম্বার *</label>
+                     <input type="tel" name="customer_phone" x-model="quickPhone" @input="saveQuickDraft()" @blur="saveQuickDraft()" required placeholder="01XXXXXXXXX" 
+                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
+                 </div>
+
+                 <!-- Email (Optional for Email Receipt) -->
+                 <div>
+                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Email / ইমেইল (Optional — Order Receipt)</label>
+                     <input type="email" name="customer_email" value="{{ auth()->check() && !auth()->user()->is_admin ? auth()->user()->email : '' }}" placeholder="yourname@gmail.com"
+                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
+                 </div>
 
                 <!-- Division Selector -->
                 <div>

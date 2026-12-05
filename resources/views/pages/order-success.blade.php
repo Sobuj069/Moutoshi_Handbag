@@ -19,6 +19,22 @@
             Your order has been placed successfully. Our customer support team will call you shortly on <strong>{{ $order->customer_phone }}</strong> to verify before dispatch.
         </p>
 
+        @php $notif = session('order_notifications'); @endphp
+        @if(!empty($notif['email']['sent']) || !empty($notif['whatsapp']['sent']))
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
+                @if(!empty($notif['email']['sent']) && $order->customer_email)
+                    <span class="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        ✓ Confirmation email sent to {{ $order->customer_email }}
+                    </span>
+                @endif
+                @if(!empty($notif['whatsapp']['sent']))
+                    <span class="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        ✓ WhatsApp confirmation sent to {{ $order->customer_phone }}
+                    </span>
+                @endif
+            </div>
+        @endif
+
         <!-- Order Number Card -->
         <div class="mt-8 bg-[#faf8f5] border border-neutral-200 p-6 sm:p-8 text-left max-w-2xl mx-auto space-y-6">
             <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-4 border-b border-neutral-200 gap-2">

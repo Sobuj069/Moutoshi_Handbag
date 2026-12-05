@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Mail\CustomerOtpMail;
+use App\Mail\OrderConfirmationMail;
+use App\Models\Order;
 use App\Models\Setting;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Mail;
 
@@ -99,6 +102,49 @@ class DynamicMailService
     }
 
     /**
+     * Send an Order Confirmation HTML email to the customer (via Brevo HTTPS API or IPv4 SMTP).
+     *
+     * @return array{sent: bool, message: string}
+     */
+    public function sendOrderConfirmation(Order $order): array
+    {
+        $toEmail = trim((string) $order->customer_email);
+        if ($toEmail === '' || ! filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['sent' => false, 'message' => 'No valid customer email provided.'];
+        }
+
+        $order->loadMissing('items');
+
+        if (app()->environment('testing')) {
+            Mail::to($toEmail)->send(new OrderConfirmationMail($order));
+
+            return ['sent' => true, 'message' => "Order confirmation email sent to {$toEmail}."];
+        }
+
+        if (! $this->isSmtpConfigured()) {
+            return ['sent' => false, 'message' => 'Email delivery is not configured in Admin Settings.'];
+        }
+
+        try {
+            $provider = trim((string) Setting::get('mail_provider', 'smtp'));
+            $subject = "Order Confirmed #{$order->order_number} — Moutoshi Handbag";
+            $htmlContent = view('emails.order-confirmation', ['order' => $order])->render();
+
+            if ($provider === 'brevo') {
+                $this->sendRawHtmlViaBrevoApi($toEmail, $subject, $htmlContent);
+
+                return ['sent' => true, 'message' => "Order confirmation sent via Brevo to {$toEmail}."];
+            }
+
+            $this->sendMailableViaSmtpWithFallback($toEmail, new OrderConfirmationMail($order));
+
+            return ['sent' => true, 'message' => "Order confirmation sent via SMTP to {$toEmail}."];
+        } catch (\Throwable $e) {
+            return ['sent' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
      * Test email connection from Admin Settings (supports Gmail SMTP IPv4 + 587/465 fallback and Brevo HTTP API).
      *
      * @param  array<string, mixed>  $overrides
@@ -167,6 +213,16 @@ class DynamicMailService
      */
     protected function sendViaSmtpWithFallback(string $email, string $code, int $expiryMinutes, array $overrides = []): int
     {
+        return $this->sendMailableViaSmtpWithFallback($email, new CustomerOtpMail($code, $email, $expiryMinutes), $overrides);
+    }
+
+    /**
+     * Send any Mailable via SMTP over IPv4 with automatic port fallback (587 <-> 465).
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    protected function sendMailableViaSmtpWithFallback(string $email, Mailable $mailable, array $overrides = []): int
+    {
         $primaryPort = (int) ($overrides['mail_port'] ?? Setting::get('mail_port', 587)) ?: 587;
         $primaryEnc = trim((string) ($overrides['mail_encryption'] ?? Setting::get('mail_encryption', $primaryPort === 465 ? 'ssl' : 'tls')));
 
@@ -186,13 +242,12 @@ class DynamicMailService
                     'mail_encryption' => $attempt['encryption'],
                 ]));
 
-                Mail::mailer('smtp')->to($email)->send(new CustomerOtpMail($code, $email, $expiryMinutes));
+                Mail::mailer('smtp')->to($email)->send($mailable);
 
                 return $attempt['port'];
             } catch (\Throwable $e) {
                 $lastException = $e;
                 $msg = strtolower($e->getMessage());
-                // Only fall back to alternate port on socket/connection errors (not auth errors like wrong password)
                 if (! str_contains($msg, 'could not be established') && ! str_contains($msg, 'timed out') && ! str_contains($msg, 'unreachable') && ! str_contains($msg, 'refused')) {
                     throw $e;
                 }
@@ -209,6 +264,27 @@ class DynamicMailService
      */
     protected function sendViaBrevoApi(string $toEmail, string $code, int $expiryMinutes, array $overrides = []): void
     {
+        $htmlContent = view('emails.customer-otp', [
+            'code' => $code,
+            'customerEmail' => $toEmail,
+            'expiryMinutes' => $expiryMinutes,
+        ])->render();
+
+        $this->sendRawHtmlViaBrevoApi(
+            $toEmail,
+            "{$code} is your Moutoshi Handbag Login Verification Code",
+            $htmlContent,
+            $overrides
+        );
+    }
+
+    /**
+     * Send arbitrary HTML email via Brevo HTTPS API (Port 443, IPv4).
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    protected function sendRawHtmlViaBrevoApi(string $toEmail, string $subject, string $htmlContent, array $overrides = []): void
+    {
         $apiKey = trim((string) ($overrides['brevo_api_key'] ?? Setting::get('brevo_api_key', '')));
         $fromEmail = trim((string) ($overrides['mail_from_address'] ?? $overrides['mail_username'] ?? Setting::get('mail_from_address', Setting::get('mail_username', ''))));
         $fromName = trim((string) ($overrides['mail_from_name'] ?? Setting::get('mail_from_name', Setting::get('site_name', 'Moutoshi Handbag')))) ?: 'Moutoshi Handbag';
@@ -216,12 +292,6 @@ class DynamicMailService
         if ($apiKey === '' || $fromEmail === '') {
             throw new \RuntimeException('Brevo API key or sender email is missing.');
         }
-
-        $htmlContent = view('emails.customer-otp', [
-            'code' => $code,
-            'customerEmail' => $toEmail,
-            'expiryMinutes' => $expiryMinutes,
-        ])->render();
 
         $payload = json_encode([
             'sender' => [
@@ -231,7 +301,7 @@ class DynamicMailService
             'to' => [
                 ['email' => $toEmail],
             ],
-            'subject' => "{$code} is your Moutoshi Handbag Login Verification Code",
+            'subject' => $subject,
             'htmlContent' => $htmlContent,
         ]);
 

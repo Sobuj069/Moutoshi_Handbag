@@ -624,6 +624,117 @@
                 <div id="testMailResult" class="hidden p-3 text-xs rounded-xs border"></div>
             </div>
 
+            <!-- 10. WhatsApp Automatic Order Confirmation Settings -->
+            <div id="whatsapp-section" class="bg-emerald-50/40 border border-emerald-200 p-6 rounded-xs space-y-4"
+                 x-data="{ waProvider: '{{ $settings['whatsapp_provider'] ?? 'meta_cloud' }}' }">
+                <input type="hidden" name="wa_settings_present" value="1">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-emerald-200 gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                            10. WHATSAPP AUTOMATIC ORDER NOTIFICATIONS (অর্ডার কনফার্মেশন হোয়াটসঅ্যাপ মেসেজ)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-0.5">
+                            কাস্টমার অর্ডার করলেই তার দেওয়া নাম্বারের WhatsApp-এ অটোমেটিক অর্ডার কনফার্মেশন মেসেজ পাঠাতে নিচের যেকোনো একটি WhatsApp API কানেক্ট করুন।
+                        </p>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0">
+                        <input type="checkbox" name="whatsapp_enabled" value="1" {{ ($settings['whatsapp_enabled'] ?? '0') === '1' ? 'checked' : '' }} class="w-4 h-4">
+                        <span>Enable Auto WhatsApp</span>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">WhatsApp Gateway Provider</label>
+                    <select name="whatsapp_provider" id="whatsapp_provider_input" x-model="waProvider"
+                            class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-semibold">
+                        <option value="meta_cloud">Meta Official WhatsApp Cloud API (developers.facebook.com)</option>
+                        <option value="ultramsg">UltraMsg QR WhatsApp Gateway (ultramsg.com — Easy QR Scan)</option>
+                        <option value="webhook">Custom WhatsApp HTTP Webhook / BD Gateway (n8n, Make, WaSender, Green-API)</option>
+                    </select>
+                </div>
+
+                <!-- Meta Cloud API Fields -->
+                <div x-show="waProvider === 'meta_cloud'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">WhatsApp Phone Number ID *</label>
+                        <input type="text" name="whatsapp_phone_number_id" id="wa_phone_id_input" value="{{ $settings['whatsapp_phone_number_id'] ?? '' }}"
+                               placeholder="e.g. 109876543210987"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Meta Permanent Access Token *</label>
+                        <div class="relative">
+                            <input type="password" name="whatsapp_access_token" id="wa_access_token_input" value="{{ $settings['whatsapp_access_token'] ?? '' }}"
+                                   autocomplete="new-password" placeholder="EAA..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('wa_access_token_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Approved Template Name (Optional)</label>
+                        <input type="text" name="whatsapp_template_name" id="wa_template_name_input" value="{{ $settings['whatsapp_template_name'] ?? '' }}"
+                               placeholder="e.g. order_confirmation or hello_world"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        <span class="text-[10px] text-neutral-500 mt-1 block">Meta requires a template for messaging new customers; leave blank for plain text replies.</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Template Language Code</label>
+                        <input type="text" name="whatsapp_template_lang" id="wa_template_lang_input" value="{{ $settings['whatsapp_template_lang'] ?? 'en_US' }}"
+                               placeholder="en_US or bn"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                </div>
+
+                <!-- UltraMsg Fields -->
+                <div x-show="waProvider === 'ultramsg'" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">UltraMsg Instance ID *</label>
+                        <input type="text" name="whatsapp_instance_id" id="wa_instance_id_input" value="{{ $settings['whatsapp_instance_id'] ?? '' }}"
+                               placeholder="e.g. instance12345"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">UltraMsg Token *</label>
+                        <div class="relative">
+                            <input type="password" name="whatsapp_token" id="wa_token_input" value="{{ $settings['whatsapp_token'] ?? '' }}"
+                                   autocomplete="new-password" placeholder="Your UltraMsg token"
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('wa_token_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom HTTP Webhook Fields -->
+                <div x-show="waProvider === 'webhook'" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Webhook Endpoint URL *</label>
+                        <input type="url" name="whatsapp_webhook_url" id="wa_webhook_url_input" value="{{ $settings['whatsapp_webhook_url'] ?? '' }}"
+                               placeholder="https://your-whatsapp-gateway/send"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Bearer Token (Optional)</label>
+                        <input type="password" name="whatsapp_webhook_token" id="wa_webhook_token_input" value="{{ $settings['whatsapp_webhook_token'] ?? '' }}"
+                               autocomplete="new-password" placeholder="Optional API token"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-emerald-200/80">
+                    <input type="text" id="test_wa_phone_input" placeholder="Test WhatsApp: 017XXXXXXXX"
+                           class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs font-mono w-56">
+                    <button type="button" id="btnTestWhatsApp"
+                            class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        💬 Send Test WhatsApp
+                    </button>
+                    <span id="testWaStatus" class="text-xs font-medium text-neutral-600"></span>
+                </div>
+                <div id="testWaResult" class="hidden p-3 text-xs rounded-xs border"></div>
+            </div>
+
             <div class="pt-6 border-t border-neutral-200">
                 <button type="submit" class="px-8 py-3.5 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs shadow-sm">
                     Save Store Settings
@@ -1019,6 +1130,57 @@
                 btn.disabled = false;
                 resultEl.classList.remove('hidden');
                 statusEl.innerText = data.success ? '✓ Email Sent!' : '✕ Failed';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
+                resultEl.innerText = data.message;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
+            });
+        });
+
+        // Test WhatsApp Order Notification
+        document.getElementById('btnTestWhatsApp')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('testWaStatus');
+            const resultEl = document.getElementById('testWaResult');
+            const testPhone = document.getElementById('test_wa_phone_input').value.trim();
+            if (!testPhone) {
+                alert('Please enter a WhatsApp phone number (e.g. 017XXXXXXXX) to test.');
+                return;
+            }
+            btn.disabled = true;
+            statusEl.innerText = 'Sending test WhatsApp message...';
+            resultEl.classList.add('hidden');
+
+            fetch('{{ route("admin.settings.test-whatsapp") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    test_phone: testPhone,
+                    whatsapp_provider: document.getElementById('whatsapp_provider_input').value,
+                    whatsapp_phone_number_id: document.getElementById('wa_phone_id_input')?.value.trim(),
+                    whatsapp_access_token: document.getElementById('wa_access_token_input')?.value.trim(),
+                    whatsapp_template_name: document.getElementById('wa_template_name_input')?.value.trim(),
+                    whatsapp_template_lang: document.getElementById('wa_template_lang_input')?.value.trim(),
+                    whatsapp_instance_id: document.getElementById('wa_instance_id_input')?.value.trim(),
+                    whatsapp_token: document.getElementById('wa_token_input')?.value.trim(),
+                    whatsapp_webhook_url: document.getElementById('wa_webhook_url_input')?.value.trim(),
+                    whatsapp_webhook_token: document.getElementById('wa_webhook_token_input')?.value.trim(),
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? '✓ WhatsApp Sent!' : '✕ Failed';
                 resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
                 resultEl.innerText = data.message;
             })

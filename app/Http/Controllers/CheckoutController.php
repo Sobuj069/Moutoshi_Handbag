@@ -7,14 +7,24 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
+use App\Services\DynamicMailService;
+use App\Services\WhatsAppNotificationService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
-    public function __construct(protected AnalyticsService $analyticsService) {}
+    public function __construct(
+        protected AnalyticsService $analyticsService,
+        protected DynamicMailService $mailService,
+        protected WhatsAppNotificationService $whatsAppService
+    ) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $cart = session()->get('cart', []);
         $subtotal = collect($cart)->sum(fn ($item) => $item['price'] * $item['quantity']);
@@ -37,7 +47,7 @@ class CheckoutController extends Controller
         return view('pages.checkout', compact('cart', 'subtotal', 'insideDhaka', 'outsideDhaka'));
     }
 
-    public function process(Request $request)
+    public function process(Request $request): RedirectResponse
     {
         $request->validate([
             'customer_name' => 'required|string|max:100',
@@ -70,11 +80,15 @@ class CheckoutController extends Controller
         $total = $subtotal + $deliveryCharge;
         $orderNumber = 'MH-'.strtoupper(Str::random(2)).rand(1000, 9999);
 
+        $customerEmail = $request->filled('customer_email')
+            ? trim((string) $request->customer_email)
+            : ((Auth::check() && ! Auth::user()->is_admin) ? Auth::user()->email : null);
+
         $order = Order::create([
             'order_number' => $orderNumber,
             'customer_name' => $request->customer_name,
             'customer_phone' => $request->customer_phone,
-            'customer_email' => $request->customer_email,
+            'customer_email' => $customerEmail,
             'delivery_address' => $request->delivery_address,
             'city_zone' => $request->city_zone,
             'delivery_charge' => $deliveryCharge,
@@ -103,10 +117,14 @@ class CheckoutController extends Controller
         session()->forget('cart');
         $this->analyticsService->recordPurchase($request, $order);
 
-        return redirect()->route('order.success', $order->order_number);
+        $notifications = $this->dispatchOrderNotifications($order);
+
+        return redirect()
+            ->route('order.success', $order->order_number)
+            ->with('order_notifications', $notifications);
     }
 
-    public function quickOrder(Request $request)
+    public function quickOrder(Request $request): RedirectResponse
     {
         $request->validate([
             'product_id' => 'required|exists:products,id',
@@ -114,6 +132,7 @@ class CheckoutController extends Controller
             'variant' => 'nullable|string',
             'customer_name' => 'required|string|max:100',
             'customer_phone' => ['required', 'regex:/^(?:\+?88|01)?\d{9,11}$/'],
+            'customer_email' => 'nullable|email|max:150',
             'delivery_address' => 'required|string|max:500',
             'city_zone' => 'required|in:inside_dhaka,outside_dhaka',
             'notes' => 'nullable|string|max:500',
@@ -130,10 +149,15 @@ class CheckoutController extends Controller
         $total = $subtotal + $deliveryCharge;
         $orderNumber = 'MH-'.strtoupper(Str::random(2)).rand(1000, 9999);
 
+        $customerEmail = $request->filled('customer_email')
+            ? trim((string) $request->customer_email)
+            : ((Auth::check() && ! Auth::user()->is_admin) ? Auth::user()->email : null);
+
         $order = Order::create([
             'order_number' => $orderNumber,
             'customer_name' => $request->customer_name,
             'customer_phone' => $request->customer_phone,
+            'customer_email' => $customerEmail,
             'delivery_address' => $request->delivery_address,
             'city_zone' => $request->city_zone,
             'delivery_charge' => $deliveryCharge,
@@ -159,6 +183,44 @@ class CheckoutController extends Controller
 
         $this->analyticsService->recordPurchase($request, $order);
 
-        return redirect()->route('order.success', $order->order_number);
+        $notifications = $this->dispatchOrderNotifications($order);
+
+        return redirect()
+            ->route('order.success', $order->order_number)
+            ->with('order_notifications', $notifications);
+    }
+
+    /**
+     * Dispatch automatic Email and WhatsApp confirmations for a newly placed order.
+     *
+     * @return array{email: array{sent: bool, message: string}, whatsapp: array{sent: bool, message: string}}
+     */
+    protected function dispatchOrderNotifications(Order $order): array
+    {
+        $emailResult = ['sent' => false, 'message' => 'No customer email provided.'];
+        $whatsappResult = ['sent' => false, 'message' => 'WhatsApp not configured.'];
+
+        try {
+            $emailResult = $this->mailService->sendOrderConfirmation($order);
+            if (! $emailResult['sent'] && $order->customer_email) {
+                Log::warning("Order #{$order->order_number} confirmation email failed: {$emailResult['message']}");
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Order #{$order->order_number} email exception: {$e->getMessage()}");
+        }
+
+        try {
+            $whatsappResult = $this->whatsAppService->sendOrderConfirmation($order);
+            if (! $whatsappResult['sent'] && $this->whatsAppService->isConfigured()) {
+                Log::warning("Order #{$order->order_number} WhatsApp notification failed: {$whatsappResult['message']}");
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Order #{$order->order_number} WhatsApp exception: {$e->getMessage()}");
+        }
+
+        return [
+            'email' => $emailResult,
+            'whatsapp' => $whatsappResult,
+        ];
     }
 }

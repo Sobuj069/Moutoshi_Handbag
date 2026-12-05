@@ -10,6 +10,7 @@ use App\Services\FacebookPageSyncService;
 use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
 use App\Services\ProductAiImportService;
+use App\Services\WhatsAppNotificationService;
 use Illuminate\Http\Request;
 
 class SettingController extends Controller
@@ -68,6 +69,16 @@ class SettingController extends Controller
             'mail_password',
             'mail_from_address',
             'mail_from_name',
+            // WhatsApp Automatic Order Notification Settings
+            'whatsapp_provider',
+            'whatsapp_phone_number_id',
+            'whatsapp_access_token',
+            'whatsapp_template_name',
+            'whatsapp_template_lang',
+            'whatsapp_instance_id',
+            'whatsapp_token',
+            'whatsapp_webhook_url',
+            'whatsapp_webhook_token',
         ];
 
         foreach ($keys as $key) {
@@ -78,6 +89,10 @@ class SettingController extends Controller
 
         if ($request->has('fb_settings_present')) {
             Setting::set('fb_sync_enabled', $request->boolean('fb_sync_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('wa_settings_present')) {
+            Setting::set('whatsapp_enabled', $request->boolean('whatsapp_enabled') ? '1' : '0');
         }
 
         if ($request->hasFile('logo_file')) {
@@ -221,6 +236,39 @@ class SettingController extends Controller
                 }
             }
             $result['message'] .= ' (Email settings saved!)';
+        }
+
+        return response()->json($result);
+    }
+
+    public function testWhatsApp(Request $request, WhatsAppNotificationService $whatsAppService)
+    {
+        $request->validate([
+            'test_phone' => 'required|string|max:30',
+        ]);
+
+        $overrides = [
+            'whatsapp_enabled' => '1',
+            'whatsapp_provider' => $request->input('whatsapp_provider', 'meta_cloud'),
+            'whatsapp_phone_number_id' => $request->input('whatsapp_phone_number_id'),
+            'whatsapp_access_token' => $request->input('whatsapp_access_token'),
+            'whatsapp_template_name' => $request->input('whatsapp_template_name'),
+            'whatsapp_template_lang' => $request->input('whatsapp_template_lang', 'en_US'),
+            'whatsapp_instance_id' => $request->input('whatsapp_instance_id'),
+            'whatsapp_token' => $request->input('whatsapp_token'),
+            'whatsapp_webhook_url' => $request->input('whatsapp_webhook_url'),
+            'whatsapp_webhook_token' => $request->input('whatsapp_webhook_token'),
+        ];
+
+        $result = $whatsAppService->testConnection((string) $request->input('test_phone'), $overrides);
+
+        if ($result['success']) {
+            foreach ($overrides as $k => $v) {
+                if ($v !== null) {
+                    Setting::set($k, (string) $v);
+                }
+            }
+            $result['message'] .= ' (WhatsApp settings saved & enabled!)';
         }
 
         return response()->json($result);

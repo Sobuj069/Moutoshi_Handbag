@@ -5,41 +5,7 @@
 
 @section('content')
 
-    <div x-data="{
-        quickPhone: '',
-        checkingFraud: false,
-        fraudModalOpen: false,
-        fraudReport: null,
-        fraudError: '',
-
-        runFraudCheck(phone) {
-            const targetPhone = (phone || this.quickPhone || '').trim();
-            if (!targetPhone) return;
-            this.checkingFraud = true;
-            this.fraudError = '';
-            this.fraudReport = null;
-            this.fraudModalOpen = true;
-
-            fetch('{{ route("admin.orders.fraud-check") }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                body: JSON.stringify({ phone: targetPhone, fresh: true })
-            })
-            .then(r => r.json())
-            .then(data => {
-                this.checkingFraud = false;
-                this.fraudReport = data;
-            })
-            .catch(err => {
-                this.checkingFraud = false;
-                this.fraudError = 'Failed to check fraud status: ' + err.message;
-            });
-        }
-    }">
+    <div x-data="adminOrdersManager()">
 
     <!-- Quick Standalone Phone Fraud Checker Bar -->
     <div class="mb-4 bg-white border border-neutral-200 rounded-xs shadow-2xs p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -155,41 +121,99 @@
         </div>
     </div>
 
+    <!-- Bulk WhatsApp Invoice Action Bar -->
+    <div x-show="selectedIds.length > 0" x-cloak
+         x-transition:enter="transition ease-out duration-150"
+         x-transition:enter-start="opacity-0 -translate-y-1"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         class="mb-4 bg-emerald-950 text-white border border-emerald-800 rounded-xs shadow-md px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 text-white font-extrabold rounded-xs">
+                <span x-text="selectedIds.length"></span> Selected
+            </span>
+            <span class="text-emerald-100 font-medium">
+                Ready to send Official WhatsApp Invoice messages to selected customers.
+            </span>
+            <button type="button" @click="clearSelection()"
+                    class="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer">
+                Clear Selection
+            </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="openBulkWhatsAppModal()"
+                    class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+                <span>💬</span>
+                <span>Bulk WhatsApp Invoice (<span x-text="selectedIds.length"></span>)</span>
+            </button>
+            @if($whatsAppApiConfigured)
+                <button type="button" @click="openBulkWhatsAppModal(true)"
+                        class="px-4 py-2 bg-white hover:bg-neutral-100 text-neutral-900 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+                    <span>⚡</span>
+                    <span>Auto-Send via API</span>
+                </button>
+            @endif
+        </div>
+    </div>
+
     <!-- Orders Table -->
     <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs overflow-hidden min-h-[420px]">
+        <div class="px-5 py-2.5 bg-neutral-50/70 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+            <div class="flex items-center gap-2">
+                <span class="text-emerald-700 font-bold">💬 Tip:</span>
+                <span>Select multiple orders using checkboxes to send formatted WhatsApp Invoices in bulk.</span>
+            </div>
+            <button type="button" @click="toggleSelectAll()"
+                    class="text-[11px] font-bold uppercase tracking-wider text-neutral-700 hover:text-black underline cursor-pointer"
+                    x-text="allSelected ? 'Deselect All on Page' : 'Select All on Page (' + pageOrderIds.length + ')'">
+            </button>
+        </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs text-neutral-700">
                 <thead class="bg-neutral-50 border-b border-neutral-200 uppercase font-bold text-neutral-500 tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6">Order ID</th>
-                        <th class="py-3.5 px-6">Customer Name</th>
-                        <th class="py-3.5 px-6">Phone</th>
-                        <th class="py-3.5 px-6">Zone</th>
-                        <th class="py-3.5 px-6">Total (৳)</th>
-                        <th class="py-3.5 px-6">Order Status</th>
-                        <th class="py-3.5 px-6">Courier (Pathao)</th>
-                        <th class="py-3.5 px-6">Date</th>
-                        <th class="py-3.5 px-6 text-right">Actions</th>
+                        <th class="py-3.5 px-4 w-10">
+                            <input type="checkbox"
+                                   :checked="allSelected"
+                                   @change="toggleSelectAll()"
+                                   aria-label="Select all orders on page"
+                                   class="w-4 h-4 accent-emerald-600 rounded-xs cursor-pointer align-middle">
+                        </th>
+                        <th class="py-3.5 px-5">Order ID</th>
+                        <th class="py-3.5 px-5">Customer Name</th>
+                        <th class="py-3.5 px-5">Phone</th>
+                        <th class="py-3.5 px-5">Zone</th>
+                        <th class="py-3.5 px-5">Total (৳)</th>
+                        <th class="py-3.5 px-5">Order Status</th>
+                        <th class="py-3.5 px-5">Courier (Pathao)</th>
+                        <th class="py-3.5 px-5">Date</th>
+                        <th class="py-3.5 px-5 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-neutral-200">
                     @forelse($orders as $order)
-                        <tr class="hover:bg-neutral-50 transition">
-                            <td class="py-4 px-6 font-bold text-neutral-900 font-mono">
+                        <tr class="transition" :class="isSelected({{ $order->id }}) ? 'bg-emerald-50/60' : 'hover:bg-neutral-50'">
+                            <td class="py-4 px-4">
+                                <input type="checkbox"
+                                       :checked="isSelected({{ $order->id }})"
+                                       @change="toggleOrder({{ $order->id }})"
+                                       aria-label="Select order #{{ $order->order_number }}"
+                                       class="w-4 h-4 accent-emerald-600 rounded-xs cursor-pointer align-middle">
+                            </td>
+                            <td class="py-4 px-5 font-bold text-neutral-900 font-mono">
                                 #{{ $order->order_number }}
                             </td>
-                            <td class="py-4 px-6 font-semibold">{{ $order->customer_name }}</td>
-                            <td class="py-4 px-6">{{ $order->customer_phone }}</td>
-                            <td class="py-4 px-6 uppercase text-[11px] font-medium text-neutral-600">
+                            <td class="py-4 px-5 font-semibold">{{ $order->customer_name }}</td>
+                            <td class="py-4 px-5">{{ $order->customer_phone }}</td>
+                            <td class="py-4 px-5 uppercase text-[11px] font-medium text-neutral-600">
                                 {{ $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka' }}
                             </td>
-                            <td class="py-4 px-6 font-extrabold text-neutral-950">৳ {{ number_format($order->total, 0) }}</td>
-                            <td class="py-4 px-6">
+                            <td class="py-4 px-5 font-extrabold text-neutral-950">৳ {{ number_format($order->total, 0) }}</td>
+                            <td class="py-4 px-5">
                                 <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-sm border {{ $order->status_badge_class }}">
                                     {{ $order->order_status }}
                                 </span>
                             </td>
-                            <td class="py-4 px-6">
+                            <td class="py-4 px-5">
                                 @if($order->consignment_id)
                                     <div class="space-y-1">
                                         <div class="flex items-center gap-1.5">
@@ -204,8 +228,8 @@
                                     <span class="text-neutral-400 text-[11px] italic">Not Dispatched</span>
                                 @endif
                             </td>
-                            <td class="py-4 px-6 text-neutral-500 whitespace-nowrap">{{ $order->created_at->format('M d, Y') }}</td>
-                            <td class="py-4 px-6 text-right">
+                            <td class="py-4 px-5 text-neutral-500 whitespace-nowrap">{{ $order->created_at->format('M d, Y') }}</td>
+                            <td class="py-4 px-5 text-right">
                                 <!-- Actions Dropdown -->
                                 <div x-data="{ open: false }" class="relative inline-block text-left" @click.away="open = false">
                                     <button type="button" @click="open = !open" 
@@ -229,6 +253,18 @@
                                                 <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                                                 <span>View Order Details</span>
                                             </a>
+
+                                            <button type="button" @click="open = false; openSingleWhatsApp({{ $order->id }})"
+                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 font-bold transition cursor-pointer">
+                                                <span class="w-4 text-center">💬</span>
+                                                <span>WhatsApp Invoice</span>
+                                            </button>
+
+                                            <button type="button" @click="open = false; copySingleInvoice({{ $order->id }})"
+                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-neutral-700 hover:bg-neutral-100 font-semibold transition cursor-pointer">
+                                                <span class="w-4 text-center">📋</span>
+                                                <span>Copy Invoice Text</span>
+                                            </button>
 
                                             <button type="button" @click="open = false; runFraudCheck('{{ $order->customer_phone }}')"
                                                     class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-amber-800 hover:bg-amber-50 font-bold transition cursor-pointer">
@@ -272,7 +308,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="py-8 text-center text-neutral-400">No orders found matching the filter.</td>
+                            <td colspan="10" class="py-8 text-center text-neutral-400">No orders found matching the filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -367,6 +403,401 @@
         </div>
     </div>
 
+    <!-- Bulk WhatsApp Invoice Sender Modal -->
+    <div x-show="waModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-black/65 backdrop-blur-xs" @click="waModalOpen = false"></div>
+        <div class="flex min-h-full items-center justify-center p-3 sm:p-5">
+            <div class="relative w-full max-w-3xl bg-white border border-neutral-300 rounded-xs shadow-2xl overflow-hidden text-xs">
+                <!-- Modal Header -->
+                <div class="bg-[#1c1c1c] text-white px-5 py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-base">💬</span>
+                        <div>
+                            <span class="font-bold uppercase tracking-wider block">Bulk WhatsApp Invoice Sender</span>
+                            <span class="text-[11px] text-neutral-300">Send formatted Official Order Invoices to selected customers</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="px-2.5 py-1 bg-emerald-600 text-white text-[11px] font-bold rounded-xs">
+                            Sent: <span x-text="waSentCount"></span> / <span x-text="waQueue.length"></span>
+                        </span>
+                        <button type="button" @click="waModalOpen = false" class="text-neutral-300 hover:text-white text-xl font-bold leading-none cursor-pointer">&times;</button>
+                    </div>
+                </div>
+
+                <!-- Action Toolbar -->
+                <div class="bg-emerald-50 border-b border-emerald-200 px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-[11px] text-emerald-900">
+                        <template x-if="!waApiConfigured">
+                            <span>
+                                <strong>100% Free Mode:</strong> Click <strong>"Send Next Pending →"</strong> to open each customer's WhatsApp with their Invoice ready to send.
+                            </span>
+                        </template>
+                        <template x-if="waApiConfigured">
+                            <span>
+                                <strong>WhatsApp API Connected:</strong> Auto-send all pending invoices in 1 click, or send manually via WhatsApp Web/App.
+                            </span>
+                        </template>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button"
+                                @click="sendNextPending()"
+                                :disabled="waPendingCount === 0"
+                                class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold uppercase tracking-wider rounded-xs transition cursor-pointer inline-flex items-center gap-1.5">
+                            <span>💬 Send Next Pending</span>
+                            <span x-show="waPendingCount > 0">(<span x-text="waPendingCount"></span>) →</span>
+                        </button>
+                        <template x-if="waApiConfigured">
+                            <button type="button"
+                                    @click="sendAllViaApi()"
+                                    :disabled="waApiSending || waPendingCount === 0"
+                                    class="px-3.5 py-2 bg-[#1c1c1c] hover:bg-black disabled:opacity-40 text-white font-bold uppercase tracking-wider rounded-xs transition cursor-pointer">
+                                <span x-text="waApiSending ? 'Sending via API...' : '⚡ Auto-Send All via API'"></span>
+                            </button>
+                        </template>
+                        <button type="button"
+                                @click="resetWaQueueStatus()"
+                                x-show="waSentCount > 0"
+                                class="px-2.5 py-2 bg-white border border-neutral-300 hover:border-black text-neutral-700 font-bold uppercase rounded-xs transition cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- API Summary Banner -->
+                <div x-show="waApiSummary" x-cloak class="px-5 py-2.5 text-xs font-semibold border-b"
+                     :class="waApiSummaryType === 'error' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-100 border-emerald-200 text-emerald-900'"
+                     x-text="waApiSummary"></div>
+
+                <!-- Scrollable Queue List -->
+                <div class="p-4 sm:p-5 space-y-3 max-h-[60vh] overflow-y-auto bg-neutral-50/60">
+                    <template x-for="(item, idx) in waQueue" :key="item.id">
+                        <div class="bg-white border rounded-xs p-3.5 shadow-2xs transition"
+                             :class="item.sent ? 'border-emerald-300 bg-emerald-50/30' : 'border-neutral-200'">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="space-y-0.5 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono font-extrabold text-neutral-900" x-text="'#' + item.order_number"></span>
+                                        <span class="font-bold text-neutral-800" x-text="item.customer_name"></span>
+                                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-xs border"
+                                              :class="item.sent ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : (item.apiError ? 'bg-red-100 text-red-700 border-red-300' : 'bg-amber-50 text-amber-800 border-amber-200')"
+                                              x-text="item.sent ? '✓ Sent' : (item.apiError ? '✕ API Failed' : 'Pending')"></span>
+                                    </div>
+                                    <div class="text-[11px] text-neutral-500 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                        <span>📞 <span class="font-mono text-neutral-700" x-text="item.customer_phone"></span></span>
+                                        <span>💰 <strong class="text-neutral-900" x-text="item.total_formatted"></strong></span>
+                                        <span>📦 <span x-text="item.items_count + ' item(s)'"></span></span>
+                                        <span>📌 <span x-text="item.order_status"></span></span>
+                                    </div>
+                                    <div x-show="item.apiStatus" class="text-[11px] mt-1"
+                                         :class="item.apiError ? 'text-red-600' : 'text-emerald-700'"
+                                         x-text="item.apiStatus"></div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    <button type="button" @click="item.expanded = !item.expanded"
+                                            class="px-2.5 py-1.5 border border-neutral-300 hover:border-black bg-white text-neutral-800 font-bold rounded-xs transition cursor-pointer">
+                                        <span x-text="item.expanded ? 'Hide Invoice' : '👁 Preview / Edit'"></span>
+                                    </button>
+                                    <button type="button" @click="copyQueueItem(item)"
+                                            class="px-2.5 py-1.5 border border-neutral-300 hover:border-black bg-white text-neutral-800 font-bold rounded-xs transition cursor-pointer">
+                                        <span x-text="item.copied ? '✓ Copied!' : '📋 Copy'"></span>
+                                    </button>
+                                    <button type="button" @click="openWhatsAppForItem(item)"
+                                            :disabled="!item.wa_phone"
+                                            class="px-3 py-1.5 font-bold rounded-xs transition cursor-pointer inline-flex items-center gap-1"
+                                            :class="item.sent ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'">
+                                        <span>💬</span>
+                                        <span x-text="item.sent ? 'Send Again' : 'Send WhatsApp'"></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Collapsible Invoice Preview & Editor -->
+                            <div x-show="item.expanded" x-cloak class="mt-3 pt-3 border-t border-neutral-200">
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+                                    WhatsApp Invoice Message (Editable before sending)
+                                </label>
+                                <textarea x-model="item.message"
+                                          rows="13"
+                                          class="w-full font-mono text-[11px] leading-relaxed p-3 border border-neutral-300 rounded-xs bg-neutral-50 focus:bg-white focus:outline-none focus:border-emerald-600"></textarea>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="bg-neutral-50 px-5 py-3 border-t border-neutral-200 flex items-center justify-between">
+                    <span class="text-[11px] text-neutral-500">
+                        All messages use the official <strong>Moutoshi Handbag</strong> WhatsApp Invoice layout.
+                    </span>
+                    <button type="button" @click="waModalOpen = false"
+                            class="px-4 py-2 bg-[#1c1c1c] hover:bg-black text-white font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
+
+    <!-- Floating Copy Toast -->
+    <div x-show="toastMessage" x-cloak
+         x-transition
+         class="fixed bottom-5 right-5 z-50 bg-[#1c1c1c] text-white text-xs font-bold px-4 py-2.5 rounded-xs shadow-xl border border-neutral-700">
+        <span x-text="toastMessage"></span>
+    </div>
+
+    </div>
+
+    <script>
+        function adminOrdersManager() {
+            const pageOrderIds = @json($orders->pluck('id')->values());
+            const orderWhatsAppMap = @json($orderWhatsAppData);
+            const whatsAppApiConfigured = @json((bool) $whatsAppApiConfigured);
+
+            return {
+                pageOrderIds,
+                orderWhatsAppMap,
+                waApiConfigured: whatsAppApiConfigured,
+                selectedIds: [],
+
+                // Fraud check state
+                quickPhone: '',
+                checkingFraud: false,
+                fraudModalOpen: false,
+                fraudReport: null,
+                fraudError: '',
+
+                // Bulk WhatsApp modal state
+                waModalOpen: false,
+                waQueue: [],
+                waApiSending: false,
+                waApiSummary: '',
+                waApiSummaryType: 'success',
+                toastMessage: '',
+                toastTimer: null,
+
+                get allSelected() {
+                    return this.pageOrderIds.length > 0
+                        && this.pageOrderIds.every(id => this.selectedIds.includes(id));
+                },
+
+                get waSentCount() {
+                    return this.waQueue.filter(i => i.sent).length;
+                },
+
+                get waPendingCount() {
+                    return this.waQueue.filter(i => !i.sent).length;
+                },
+
+                isSelected(id) {
+                    return this.selectedIds.includes(id);
+                },
+
+                toggleOrder(id) {
+                    if (this.isSelected(id)) {
+                        this.selectedIds = this.selectedIds.filter(x => x !== id);
+                    } else {
+                        this.selectedIds = [...this.selectedIds, id];
+                    }
+                },
+
+                toggleSelectAll() {
+                    if (this.allSelected) {
+                        this.selectedIds = [];
+                    } else {
+                        this.selectedIds = [...this.pageOrderIds];
+                    }
+                },
+
+                clearSelection() {
+                    this.selectedIds = [];
+                },
+
+                showToast(msg) {
+                    this.toastMessage = msg;
+                    if (this.toastTimer) clearTimeout(this.toastTimer);
+                    this.toastTimer = setTimeout(() => {
+                        this.toastMessage = '';
+                    }, 2600);
+                },
+
+                buildQueueItem(id, expandFirst = false) {
+                    const data = this.orderWhatsAppMap[id] || this.orderWhatsAppMap[String(id)];
+                    if (!data) return null;
+                    return {
+                        ...data,
+                        sent: false,
+                        copied: false,
+                        expanded: expandFirst,
+                        apiStatus: '',
+                        apiError: false,
+                    };
+                },
+
+                openBulkWhatsAppModal(autoSendApi = false) {
+                    if (this.selectedIds.length === 0) return;
+                    const ordered = this.pageOrderIds.filter(id => this.selectedIds.includes(id));
+                    this.waQueue = ordered
+                        .map((id, idx) => this.buildQueueItem(id, ordered.length === 1 && idx === 0))
+                        .filter(Boolean);
+                    this.waApiSummary = '';
+                    this.waModalOpen = true;
+
+                    if (autoSendApi && this.waApiConfigured) {
+                        this.sendAllViaApi();
+                    }
+                },
+
+                openSingleWhatsApp(id) {
+                    const item = this.buildQueueItem(id, true);
+                    if (!item) return;
+                    this.waQueue = [item];
+                    this.waApiSummary = '';
+                    this.waModalOpen = true;
+                },
+
+                copySingleInvoice(id) {
+                    const data = this.orderWhatsAppMap[id] || this.orderWhatsAppMap[String(id)];
+                    if (!data) return;
+                    this.copyText(data.message).then(() => {
+                        this.showToast('✓ Invoice #' + data.order_number + ' copied to clipboard!');
+                    });
+                },
+
+                copyQueueItem(item) {
+                    this.copyText(item.message).then(() => {
+                        item.copied = true;
+                        setTimeout(() => { item.copied = false; }, 1800);
+                        this.showToast('✓ Invoice #' + item.order_number + ' copied!');
+                    });
+                },
+
+                copyText(text) {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        return navigator.clipboard.writeText(text);
+                    }
+                    return new Promise((resolve) => {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        try { document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(ta);
+                        resolve();
+                    });
+                },
+
+                buildLiveWaUrl(item) {
+                    if (!item.wa_phone) return null;
+                    return 'https://wa.me/' + item.wa_phone + '?text=' + encodeURIComponent(item.message);
+                },
+
+                openWhatsAppForItem(item) {
+                    const url = this.buildLiveWaUrl(item);
+                    if (!url) return;
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                    item.sent = true;
+                    item.apiError = false;
+                },
+
+                sendNextPending() {
+                    const next = this.waQueue.find(i => !i.sent && i.wa_phone);
+                    if (!next) return;
+                    this.openWhatsAppForItem(next);
+                },
+
+                resetWaQueueStatus() {
+                    this.waQueue.forEach(item => {
+                        item.sent = false;
+                        item.apiStatus = '';
+                        item.apiError = false;
+                    });
+                    this.waApiSummary = '';
+                },
+
+                sendAllViaApi() {
+                    const pending = this.waQueue.filter(i => !i.sent);
+                    if (pending.length === 0) return;
+
+                    this.waApiSending = true;
+                    this.waApiSummary = '';
+
+                    const customMessages = {};
+                    pending.forEach(i => {
+                        customMessages[i.id] = i.message;
+                    });
+
+                    fetch('{{ route("admin.orders.bulk-whatsapp") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({
+                            order_ids: pending.map(i => i.id),
+                            custom_messages: customMessages,
+                            send_via_api: true
+                        })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        this.waApiSending = false;
+                        if (data.mode === 'api' && Array.isArray(data.results)) {
+                            data.results.forEach(res => {
+                                const target = this.waQueue.find(q => Number(q.id) === Number(res.id));
+                                if (target) {
+                                    target.sent = Boolean(res.sent);
+                                    target.apiError = !res.sent;
+                                    target.apiStatus = res.status_message || '';
+                                }
+                            });
+                            this.waApiSummaryType = (data.failed_count || 0) > 0 && (data.sent_count || 0) === 0 ? 'error' : 'success';
+                            this.waApiSummary = `API Dispatch Complete: ${data.sent_count || 0} sent, ${data.failed_count || 0} failed.`;
+                        } else {
+                            this.waApiSummaryType = 'error';
+                            this.waApiSummary = 'WhatsApp API is not configured. Use "Send Next Pending" to send via WhatsApp Web/App.';
+                        }
+                    })
+                    .catch(err => {
+                        this.waApiSending = false;
+                        this.waApiSummaryType = 'error';
+                        this.waApiSummary = 'Bulk WhatsApp request failed: ' + err.message;
+                    });
+                },
+
+                runFraudCheck(phone) {
+                    const targetPhone = (phone || this.quickPhone || '').trim();
+                    if (!targetPhone) return;
+                    this.checkingFraud = true;
+                    this.fraudError = '';
+                    this.fraudReport = null;
+                    this.fraudModalOpen = true;
+
+                    fetch('{{ route("admin.orders.fraud-check") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({ phone: targetPhone, fresh: true })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        this.checkingFraud = false;
+                        this.fraudReport = data;
+                    })
+                    .catch(err => {
+                        this.checkingFraud = false;
+                        this.fraudError = 'Failed to check fraud status: ' + err.message;
+                    });
+                }
+            };
+        }
+    </script>
 
 @endsection

@@ -9,12 +9,14 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
+use App\Services\WhatsAppNotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, WhatsAppNotificationService $whatsAppService)
     {
         $query = Order::with('items')->latest();
 
@@ -32,16 +34,99 @@ class OrderController extends Controller
 
         if ($request->filled('q')) {
             $q = $request->q;
-            $query->where(function($b) use ($q) {
+            $query->where(function ($b) use ($q) {
                 $b->where('order_number', 'like', "%{$q}%")
-                  ->orWhere('customer_name', 'like', "%{$q}%")
-                  ->orWhere('customer_phone', 'like', "%{$q}%")
-                  ->orWhere('consignment_id', 'like', "%{$q}%");
+                    ->orWhere('customer_name', 'like', "%{$q}%")
+                    ->orWhere('customer_phone', 'like', "%{$q}%")
+                    ->orWhere('consignment_id', 'like', "%{$q}%");
             });
         }
 
         $orders = $query->paginate(15)->withQueryString();
-        return view('admin.orders.index', compact('orders'));
+        $whatsAppApiConfigured = $whatsAppService->isConfigured();
+        $orderWhatsAppData = $orders->getCollection()
+            ->mapWithKeys(fn (Order $order): array => [
+                $order->id => $whatsAppService->buildBulkOrderPayload($order),
+            ]);
+
+        return view('admin.orders.index', compact('orders', 'whatsAppApiConfigured', 'orderWhatsAppData'));
+    }
+
+    public function bulkWhatsApp(Request $request, WhatsAppNotificationService $whatsAppService): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+            'custom_messages' => ['nullable', 'array'],
+            'custom_messages.*' => ['nullable', 'string', 'max:4000'],
+            'send_via_api' => ['nullable', 'boolean'],
+        ]);
+
+        $orderIds = array_values(array_unique(array_map('intval', $validated['order_ids'])));
+        $customMessages = $validated['custom_messages'] ?? [];
+        $ordersById = Order::with('items')
+            ->whereIn('id', $orderIds)
+            ->get()
+            ->keyBy('id');
+
+        $orderedOrders = collect($orderIds)
+            ->map(fn (int $id) => $ordersById->get($id))
+            ->filter();
+
+        $wantApi = $request->boolean('send_via_api', true);
+
+        if ($wantApi && $whatsAppService->isConfigured()) {
+            $results = [];
+            $sentCount = 0;
+            $failedCount = 0;
+
+            foreach ($orderedOrders as $order) {
+                $customMsg = isset($customMessages[(string) $order->id])
+                    ? (string) $customMessages[(string) $order->id]
+                    : (isset($customMessages[$order->id]) ? (string) $customMessages[$order->id] : null);
+
+                $sendResult = $whatsAppService->sendOrderConfirmation($order, [], $customMsg);
+                $payload = $whatsAppService->buildBulkOrderPayload($order, $customMsg);
+
+                if ($sendResult['sent']) {
+                    $sentCount++;
+                } else {
+                    $failedCount++;
+                }
+
+                $results[] = [
+                    'id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'customer_name' => $order->customer_name,
+                    'customer_phone' => $order->customer_phone,
+                    'sent' => $sendResult['sent'],
+                    'status_message' => $sendResult['message'],
+                    'wa_url' => $payload['wa_url'],
+                ];
+            }
+
+            return response()->json([
+                'success' => $sentCount > 0,
+                'mode' => 'api',
+                'sent_count' => $sentCount,
+                'failed_count' => $failedCount,
+                'results' => $results,
+            ]);
+        }
+
+        $items = $orderedOrders->map(function (Order $order) use ($whatsAppService, $customMessages): array {
+            $customMsg = isset($customMessages[(string) $order->id])
+                ? (string) $customMessages[(string) $order->id]
+                : (isset($customMessages[$order->id]) ? (string) $customMessages[$order->id] : null);
+
+            return $whatsAppService->buildBulkOrderPayload($order, $customMsg);
+        })->values()->all();
+
+        return response()->json([
+            'success' => true,
+            'mode' => 'queue',
+            'items' => $items,
+        ]);
     }
 
     public function show(Order $order, PathaoService $pathaoService, FraudCheckerService $fraudChecker)
@@ -118,7 +203,7 @@ class OrderController extends Controller
                 $subtotal += $lineTotal;
 
                 $imageUrl = $row['image_url'] ?? null;
-                if (empty($imageUrl) && !empty($row['product_id'])) {
+                if (empty($imageUrl) && ! empty($row['product_id'])) {
                     $product = Product::find($row['product_id']);
                     $imageUrl = $product?->primary_image_url;
                 }
@@ -226,7 +311,7 @@ class OrderController extends Controller
 
     public function trackPathao(Order $order, PathaoService $pathaoService)
     {
-        if (!$order->consignment_id) {
+        if (! $order->consignment_id) {
             return back()->with('error', 'This order has no Pathao Consignment ID yet.');
         }
 
@@ -251,28 +336,31 @@ class OrderController extends Controller
     public function getPathaoZones(Request $request, PathaoService $pathaoService)
     {
         $cityId = (int) $request->get('city_id');
-        if (!$cityId) {
+        if (! $cityId) {
             return response()->json([]);
         }
 
         $zones = $pathaoService->getZones($cityId);
+
         return response()->json($zones);
     }
 
     public function getPathaoAreas(Request $request, PathaoService $pathaoService)
     {
         $zoneId = (int) $request->get('zone_id');
-        if (!$zoneId) {
+        if (! $zoneId) {
             return response()->json([]);
         }
 
         $areas = $pathaoService->getAreas($zoneId);
+
         return response()->json($areas);
     }
 
     public function invoice(Order $order)
     {
         $order->load(['items.product']);
+
         return view('admin.orders.invoice', compact('order'));
     }
 }

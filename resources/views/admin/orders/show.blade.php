@@ -16,13 +16,22 @@
             <span class="text-xs text-neutral-400">Placed on {{ $order->created_at->format('M d, Y h:i A') }}</span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-            @php $waOrderLink = app(\App\Services\WhatsAppNotificationService::class)->buildWaMeLink($order); @endphp
+        <div class="flex flex-wrap items-center gap-2.5" x-data="{ copiedWa: false }">
+            @php
+                $waService = app(\App\Services\WhatsAppNotificationService::class);
+                $waOrderLink = $waService->buildWaMeLink($order);
+                $waInvoiceText = $waService->buildOrderMessage($order);
+            @endphp
             @if($waOrderLink)
                 <a href="{{ $waOrderLink }}" target="_blank" rel="noopener noreferrer"
                    class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-700 transition rounded-xs flex items-center gap-2">
                     💬 WhatsApp Customer
                 </a>
+                <button type="button"
+                        @click="navigator.clipboard?.writeText(@js($waInvoiceText)); copiedWa = true; setTimeout(() => copiedWa = false, 2000)"
+                        class="px-3.5 py-2 bg-white border border-neutral-300 text-neutral-800 text-xs font-bold uppercase tracking-wider hover:border-black transition rounded-xs flex items-center gap-1.5 cursor-pointer">
+                    <span x-text="copiedWa ? '✓ Copied Invoice!' : '📋 Copy WhatsApp Invoice'"></span>
+                </button>
             @endif
             <a href="{{ route('admin.orders.invoice', $order->id) }}" target="_blank"
                class="px-4 py-2 bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs flex items-center gap-2">

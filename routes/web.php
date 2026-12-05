@@ -167,6 +167,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Web Orders & Courier Dispatch
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/fraud-check', [AdminOrderController::class, 'fraudCheck'])->name('orders.fraud-check');
+    Route::post('/orders/bulk-whatsapp', [AdminOrderController::class, 'bulkWhatsApp'])->name('orders.bulk-whatsapp');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/items', [AdminOrderController::class, 'updateItems'])->name('orders.update-items');

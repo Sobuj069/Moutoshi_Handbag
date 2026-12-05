@@ -128,6 +128,142 @@ class OrderNotificationsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.orders.show', $order->id))
             ->assertStatus(200)
-            ->assertSee('WhatsApp Customer');
+            ->assertSee('WhatsApp Customer')
+            ->assertSee('Copy WhatsApp Invoice');
+    }
+
+    public function test_whatsapp_message_uses_official_invoice_layout_and_bulk_queue_works(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $orderOne = Order::create([
+            'order_number' => 'MH-BULK01',
+            'customer_name' => 'Farhana Akter',
+            'customer_phone' => '01712345678',
+            'delivery_address' => 'Banani Road 11, Dhaka',
+            'city_zone' => 'inside_dhaka',
+            'subtotal' => 1500,
+            'delivery_charge' => 70,
+            'discount' => 100,
+            'total' => 1470,
+            'payment_method' => 'cash_on_delivery',
+            'order_status' => 'pending',
+        ]);
+        $orderOne->items()->create([
+            'product_id' => $product->id,
+            'product_name' => 'Moutoshi Classic Tote',
+            'variant_name' => 'Cream',
+            'price' => 750,
+            'quantity' => 2,
+            'total' => 1500,
+        ]);
+
+        $orderTwo = Order::create([
+            'order_number' => 'MH-BULK02',
+            'customer_name' => 'Nusrat Jahan',
+            'customer_phone' => '01812345678',
+            'delivery_address' => 'Zindabazar, Sylhet',
+            'city_zone' => 'outside_dhaka',
+            'subtotal' => 900,
+            'delivery_charge' => 130,
+            'discount' => 0,
+            'total' => 1030,
+            'payment_method' => 'cash_on_delivery',
+            'order_status' => 'processing',
+        ]);
+        $orderTwo->items()->create([
+            'product_id' => $product->id,
+            'product_name' => 'Moutoshi Mini Crossbody',
+            'variant_name' => 'Black',
+            'price' => 900,
+            'quantity' => 1,
+            'total' => 900,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.index'))
+            ->assertStatus(200)
+            ->assertSee('Bulk WhatsApp Invoice Sender')
+            ->assertSee('MH-BULK01')
+            ->assertSee('MH-BULK02');
+
+        $queueResponse = $this->actingAs($admin)
+            ->postJson(route('admin.orders.bulk-whatsapp'), [
+                'order_ids' => [$orderOne->id, $orderTwo->id],
+                'send_via_api' => false,
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'mode' => 'queue',
+            ]);
+
+        $items = $queueResponse->json('items');
+        $this->assertCount(2, $items);
+        $this->assertStringContainsString('MOUTOSHI HANDBAG', $items[0]['message']);
+        $this->assertStringContainsString('Official Order Invoice', $items[0]['message']);
+        $this->assertStringContainsString('#MH-BULK01', $items[0]['message']);
+        $this->assertStringContainsString('BILL TO', $items[0]['message']);
+        $this->assertStringContainsString('ORDER ITEMS', $items[0]['message']);
+        $this->assertStringContainsString('TOTAL PAYABLE: ৳1,470', $items[0]['message']);
+        $this->assertStringContainsString('Discount: -৳100', $items[0]['message']);
+        $this->assertStringStartsWith('https://wa.me/8801712345678?text=', $items[0]['wa_url']);
+        $this->assertStringStartsWith('https://wa.me/8801812345678?text=', $items[1]['wa_url']);
+    }
+
+    public function test_admin_can_auto_send_bulk_whatsapp_invoices_via_api(): void
+    {
+        Http::fake([
+            'https://wa-gateway.example.com/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        Setting::set('whatsapp_enabled', '1');
+        Setting::set('whatsapp_provider', 'webhook');
+        Setting::set('whatsapp_webhook_url', 'https://wa-gateway.example.com/bulk-send');
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $orderOne = Order::create([
+            'order_number' => 'MH-API01',
+            'customer_name' => 'Tasnim Rahman',
+            'customer_phone' => '01911223344',
+            'delivery_address' => 'Mirpur 10, Dhaka',
+            'city_zone' => 'inside_dhaka',
+            'subtotal' => 1200,
+            'delivery_charge' => 70,
+            'discount' => 0,
+            'total' => 1270,
+            'payment_method' => 'cash_on_delivery',
+            'order_status' => 'pending',
+        ]);
+        $orderOne->items()->create([
+            'product_id' => $product->id,
+            'product_name' => 'Moutoshi Shoulder Bag',
+            'price' => 1200,
+            'quantity' => 1,
+            'total' => 1200,
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.orders.bulk-whatsapp'), [
+                'order_ids' => [$orderOne->id],
+                'send_via_api' => true,
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'mode' => 'api',
+                'sent_count' => 1,
+                'failed_count' => 0,
+            ]);
+
+        Http::assertSent(function ($request): bool {
+            return str_contains($request->url(), 'wa-gateway.example.com/bulk-send')
+                && $request['phone'] === '8801911223344'
+                && str_contains($request['message'], 'Official Order Invoice')
+                && str_contains($request['message'], '#MH-API01');
+        });
     }
 }

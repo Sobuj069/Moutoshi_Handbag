@@ -29,46 +29,112 @@ class WhatsAppNotificationService
     }
 
     /**
-     * Format a clean, friendly order confirmation message for WhatsApp.
+     * Format a crisp, structured official Invoice message for WhatsApp.
      */
     public function buildOrderMessage(Order $order): string
     {
         $order->loadMissing('items');
 
-        $itemsText = $order->items->map(function ($item): string {
+        $itemsText = $order->items->values()->map(function ($item, int $index): string {
+            $num = $index + 1;
             $variant = $item->variant_name ? " ({$item->variant_name})" : '';
+            $unitPrice = number_format((float) $item->price, 0);
+            $lineTotal = number_format((float) $item->total, 0);
 
-            return "• {$item->product_name}{$variant} × {$item->quantity} — ৳".number_format((float) $item->total, 0);
+            return "{$num}. *{$item->product_name}*{$variant}\n"
+                ."   {$item->quantity} × ৳{$unitPrice} = *৳{$lineTotal}*";
         })->implode("\n");
+
+        $zoneLabel = $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka';
+        $paymentLabel = match ($order->payment_method) {
+            'cash_on_delivery', 'cod' => 'Cash on Delivery',
+            default => ucwords(str_replace('_', ' ', (string) ($order->payment_method ?: 'Cash on Delivery'))),
+        };
+        $statusLabel = ucfirst((string) ($order->order_status ?: 'pending'));
+        $orderDate = $order->created_at ? $order->created_at->format('d M Y, h:i A') : now()->format('d M Y, h:i A');
+        $helpline = trim((string) Setting::get('phone', '+880 1721-551970')) ?: '+880 1721-551970';
 
         $trackUrl = route('order.track', [
             'order_number' => $order->order_number,
             'phone' => $order->customer_phone,
         ]);
 
-        return "Assalamu Alaikum {$order->customer_name}!\n"
-            ."আপনার *Moutoshi Handbag* অর্ডারটি সফলভাবে কনফার্ম হয়েছে।\n\n"
-            ."*Order ID:* #{$order->order_number}\n"
-            ."*Items:*\n{$itemsText}\n\n"
-            .'*Subtotal:* ৳'.number_format((float) $order->subtotal, 0)."\n"
-            .'*Delivery:* ৳'.number_format((float) $order->delivery_charge, 0)."\n"
-            .'*Total Payable:* ৳'.number_format((float) $order->total, 0)."\n"
-            ."*Address:* {$order->delivery_address}\n\n"
-            ."Track Order: {$trackUrl}\n"
-            .'ধন্যবাদ Moutoshi Handbag থেকে শপিং করার জন্য!';
+        $discountLine = (float) $order->discount > 0
+            ? 'Discount: -৳'.number_format((float) $order->discount, 0)."\n"
+            : '';
+
+        return "━━━━━━━━━━━━━━━━━━━━\n"
+            ."👜 *MOUTOSHI HANDBAG*\n"
+            ."_Official Order Invoice_\n"
+            ."━━━━━━━━━━━━━━━━━━━━\n\n"
+            ."🧾 *Invoice No:* #{$order->order_number}\n"
+            ."📅 *Date:* {$orderDate}\n"
+            ."📌 *Status:* {$statusLabel}\n\n"
+            ."👤 *BILL TO*\n"
+            ."Name: {$order->customer_name}\n"
+            ."Phone: {$order->customer_phone}\n"
+            ."Address: {$order->delivery_address}\n"
+            ."Zone: {$zoneLabel}\n\n"
+            ."📦 *ORDER ITEMS*\n"
+            ."────────────────────\n"
+            ."{$itemsText}\n"
+            ."────────────────────\n\n"
+            ."💰 *PAYMENT SUMMARY*\n"
+            .'Subtotal: ৳'.number_format((float) $order->subtotal, 0)."\n"
+            ."Delivery ({$zoneLabel}): ৳".number_format((float) $order->delivery_charge, 0)."\n"
+            .$discountLine
+            ."━━━━━━━━━━━━━━━━━━━━\n"
+            .'*TOTAL PAYABLE: ৳'.number_format((float) $order->total, 0)."*\n"
+            ."Payment: {$paymentLabel}\n"
+            ."━━━━━━━━━━━━━━━━━━━━\n\n"
+            ."🔎 *Track Order:*\n{$trackUrl}\n\n"
+            ."📞 Helpline: {$helpline}\n"
+            .'_ধন্যবাদ Moutoshi Handbag থেকে শপিং করার জন্য! 💛_';
     }
 
     /**
-     * Build a 1-click wa.me fallback link for manual WhatsApp confirmation.
+     * Build a 1-click wa.me link with an invoice message (or custom edited text).
      */
-    public function buildWaMeLink(Order $order): ?string
+    public function buildWaMeLink(Order $order, ?string $customMessage = null): ?string
     {
         $phone = $this->normalizePhone((string) $order->customer_phone);
         if ($phone === '') {
             return null;
         }
 
-        return 'https://wa.me/'.$phone.'?text='.rawurlencode($this->buildOrderMessage($order));
+        $message = $customMessage !== null && trim($customMessage) !== ''
+            ? $customMessage
+            : $this->buildOrderMessage($order);
+
+        return 'https://wa.me/'.$phone.'?text='.rawurlencode($message);
+    }
+
+    /**
+     * Build a normalized payload for bulk WhatsApp invoice sending in Admin Orders.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildBulkOrderPayload(Order $order, ?string $customMessage = null): array
+    {
+        $order->loadMissing('items');
+
+        $message = $customMessage !== null && trim($customMessage) !== ''
+            ? $customMessage
+            : $this->buildOrderMessage($order);
+        $waPhone = $this->normalizePhone((string) $order->customer_phone);
+
+        return [
+            'id' => $order->id,
+            'order_number' => $order->order_number,
+            'customer_name' => $order->customer_name,
+            'customer_phone' => $order->customer_phone,
+            'wa_phone' => $waPhone,
+            'total_formatted' => '৳'.number_format((float) $order->total, 0),
+            'order_status' => ucfirst((string) $order->order_status),
+            'items_count' => $order->items->sum('quantity'),
+            'message' => $message,
+            'wa_url' => $waPhone !== '' ? 'https://wa.me/'.$waPhone.'?text='.rawurlencode($message) : null,
+        ];
     }
 
     /**
@@ -96,11 +162,12 @@ class WhatsAppNotificationService
     }
 
     /**
-     * Automatically send a WhatsApp order confirmation to the customer's phone number.
+     * Automatically send a WhatsApp order invoice to the customer's phone number.
      *
+     * @param  array<string, mixed>  $overrides
      * @return array{sent: bool, message: string}
      */
-    public function sendOrderConfirmation(Order $order, array $overrides = []): array
+    public function sendOrderConfirmation(Order $order, array $overrides = [], ?string $customMessage = null): array
     {
         if (! $this->isConfigured($overrides)) {
             return [
@@ -114,7 +181,9 @@ class WhatsAppNotificationService
             return ['sent' => false, 'message' => 'Invalid customer phone number for WhatsApp.'];
         }
 
-        $message = $this->buildOrderMessage($order);
+        $message = $customMessage !== null && trim($customMessage) !== ''
+            ? $customMessage
+            : $this->buildOrderMessage($order);
 
         return $this->dispatch($phone, $message, [
             'order_number' => $order->order_number,

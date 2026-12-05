@@ -138,6 +138,9 @@
     <!-- Slide-out Cart Drawer -->
     <x-cart-drawer />
 
+    <!-- First-Time Add-to-Cart Phone Capture Modal -->
+    <x-phone-capture-modal />
+
     <!-- Search Overlay Modal -->
     <x-search-modal />
 

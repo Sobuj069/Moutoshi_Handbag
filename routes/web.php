@@ -51,6 +51,7 @@ Route::post('/products/{slug}/reviews', [ReviewController::class, 'store'])->nam
 // Cart Routes
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::get('/cart/data', [CartController::class, 'data'])->name('cart.data');
+Route::post('/cart/phone', [CartController::class, 'savePhone'])->name('cart.phone');
 Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
 Route::post('/cart/update', [CartController::class, 'update'])->name('cart.update');
 Route::get('/cart/clear', [CartController::class, 'clear'])->name('cart.clear');
@@ -85,6 +86,10 @@ Route::post('/analytics/checkout-draft', function (Request $request, AnalyticsSe
         'quantity' => 'nullable|integer|min:1',
         'variant' => 'nullable|string|max:100',
     ]);
+
+    if (! empty($validated['customer_phone'])) {
+        session()->put('customer_phone', trim((string) $validated['customer_phone']));
+    }
 
     $analytics->saveCheckoutDraft($request, $validated);
 

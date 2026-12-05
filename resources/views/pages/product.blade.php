@@ -382,6 +382,10 @@
     @push('scripts')
     <script>
         function buyNowToCheckout(productId, quantity, variant) {
+            if (window.Alpine && Alpine.store('cart')) {
+                Alpine.store('cart').addToCart(productId, quantity || 1, variant || '', { redirectToCheckout: true });
+                return;
+            }
             const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
             fetch('/cart/add', {
                 method: 'POST',

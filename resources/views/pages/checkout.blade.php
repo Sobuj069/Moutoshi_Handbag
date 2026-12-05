@@ -12,6 +12,27 @@
              subtotal: {{ $subtotal }},
              insideRate: {{ ($insideDhaka == 60 || !$insideDhaka) ? 80 : $insideDhaka }},
              outsideRate: {{ ($outsideDhaka == 120 || !$outsideDhaka) ? 130 : $outsideDhaka }},
+             customerPhone: @js(old('customer_phone', $savedPhone ?? (auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : ''))),
+             hasSavedPhone: @js(!empty($savedPhone)),
+             init() {
+                 if (!this.customerPhone) {
+                     try {
+                         const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
+                         if (lsPhone) {
+                             this.customerPhone = lsPhone;
+                             this.hasSavedPhone = true;
+                             this.saveCheckoutDraft();
+                         }
+                     } catch (e) {}
+                 }
+             },
+             onPhoneInput() {
+                 const trimmed = (this.customerPhone || '').trim();
+                 if (trimmed && window.Alpine && Alpine.store('cart')) {
+                     Alpine.store('cart').setSavedPhone(trimmed);
+                 }
+                 this.saveCheckoutDraft();
+             },
              onDivisionChange() {
                  if (this.division === 'dhaka') {
                      this.cityZone = 'inside_dhaka';
@@ -110,12 +131,16 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-                                        Mobile Number / মোবাইল নাম্বার *
+                                        Mobile Number / মোবাইল নাম্বার <span x-show="!hasSavedPhone">*</span>
+                                        <span x-show="hasSavedPhone" x-cloak class="text-[10px] font-semibold text-emerald-700 normal-case tracking-normal ml-1">(Auto-filled • Editable)</span>
                                     </label>
-                                    <input type="tel" name="customer_phone" required value="{{ old('customer_phone', auth()->check() && !auth()->user()->is_admin ? auth()->user()->phone : '') }}"
-                                           @input="saveCheckoutDraft()" @blur="saveCheckoutDraft()"
+                                    <input type="tel" name="customer_phone" x-model="customerPhone" :required="!hasSavedPhone"
+                                           @input="onPhoneInput()" @blur="onPhoneInput()"
                                            placeholder="01XXXXXXXXX"
                                            class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black transition">
+                                    <p x-show="hasSavedPhone" x-cloak class="text-[11px] text-emerald-700 mt-1">
+                                        ✓ আপনার নাম্বার অটো-ফিলাপ করা হয়েছে — চাইলে পরিবর্তন করতে পারবেন।
+                                    </p>
                                     @error('customer_phone') <p class="text-red-500 text-[11px] mt-1">{{ $message }}</p> @enderror
                                 </div>
 

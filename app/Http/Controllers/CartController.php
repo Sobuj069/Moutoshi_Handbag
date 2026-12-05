@@ -5,11 +5,65 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CartController extends Controller
 {
     public function __construct(protected AnalyticsService $analyticsService) {}
+
+    /**
+     * Resolve the customer's previously saved phone number from session or customer account.
+     */
+    protected function resolveSavedPhone(): string
+    {
+        $sessionPhone = trim((string) session()->get('customer_phone', ''));
+        if ($sessionPhone !== '') {
+            return $sessionPhone;
+        }
+
+        if (Auth::check() && ! Auth::user()->is_admin && ! empty(Auth::user()->phone)) {
+            return trim((string) Auth::user()->phone);
+        }
+
+        return '';
+    }
+
+    /**
+     * Normalize Bangladeshi mobile number input (strips spaces, dashes, optional +88/88 prefix).
+     */
+    protected function normalizePhoneInput(string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', trim($raw)) ?? '';
+
+        if (str_starts_with($digits, '8801') && strlen($digits) === 13) {
+            return substr($digits, 2);
+        }
+
+        return $digits;
+    }
+
+    public function savePhone(Request $request): JsonResponse
+    {
+        $cleanPhone = $this->normalizePhoneInput((string) $request->input('customer_phone', ''));
+        $request->merge(['customer_phone' => $cleanPhone]);
+
+        $request->validate([
+            'customer_phone' => ['required', 'regex:/^01[3-9]\d{8}$/'],
+        ], [
+            'customer_phone.required' => 'Please enter your mobile number (e.g. 017XXXXXXXX).',
+            'customer_phone.regex' => 'Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX).',
+        ]);
+
+        session()->put('customer_phone', $cleanPhone);
+        $this->analyticsService->captureCustomerPhone($request, $cleanPhone);
+
+        return response()->json([
+            'success' => true,
+            'customer_phone' => $cleanPhone,
+        ]);
+    }
 
     public function index()
     {
@@ -33,6 +87,7 @@ class CartController extends Controller
             'count' => $count,
             'subtotal' => $subtotal,
             'freeShippingThreshold' => $freeShippingThreshold,
+            'customer_phone' => $this->resolveSavedPhone(),
         ]);
     }
 
@@ -42,7 +97,16 @@ class CartController extends Controller
             'product_id' => 'required|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
             'variant' => 'nullable|string',
+            'customer_phone' => 'nullable|string|max:30',
         ]);
+
+        if ($request->filled('customer_phone')) {
+            $cleanPhone = $this->normalizePhoneInput((string) $request->input('customer_phone'));
+            if (preg_match('/^01[3-9]\d{8}$/', $cleanPhone)) {
+                session()->put('customer_phone', $cleanPhone);
+                $this->analyticsService->captureCustomerPhone($request, $cleanPhone);
+            }
+        }
 
         $product = Product::findOrFail($request->product_id);
         $quantity = (int) ($request->quantity ?? 1);

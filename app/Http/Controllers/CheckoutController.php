@@ -44,11 +44,34 @@ class CheckoutController extends Controller
             $this->analyticsService->recordCheckoutStart($request, $cart, (float) $subtotal);
         }
 
-        return view('pages.checkout', compact('cart', 'subtotal', 'insideDhaka', 'outsideDhaka'));
+        $savedPhone = $this->resolveSavedPhone();
+
+        return view('pages.checkout', compact('cart', 'subtotal', 'insideDhaka', 'outsideDhaka', 'savedPhone'));
+    }
+
+    /**
+     * Resolve customer phone from session (captured on Add-to-Cart) or logged-in customer account.
+     */
+    protected function resolveSavedPhone(): string
+    {
+        $sessionPhone = trim((string) session()->get('customer_phone', ''));
+        if ($sessionPhone !== '') {
+            return $sessionPhone;
+        }
+
+        if (Auth::check() && ! Auth::user()->is_admin && ! empty(Auth::user()->phone)) {
+            return trim((string) Auth::user()->phone);
+        }
+
+        return '';
     }
 
     public function process(Request $request): RedirectResponse
     {
+        $submittedPhone = trim((string) $request->input('customer_phone', ''));
+        $effectivePhone = $submittedPhone !== '' ? $submittedPhone : $this->resolveSavedPhone();
+        $request->merge(['customer_phone' => $effectivePhone]);
+
         $request->validate([
             'customer_name' => 'required|string|max:100',
             'customer_phone' => ['required', 'regex:/^(?:\+?88|01)?\d{9,11}$/'],
@@ -59,6 +82,9 @@ class CheckoutController extends Controller
             'payment_method' => 'nullable|string|in:cash_on_delivery,bkash,nagad',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        session()->put('customer_phone', $effectivePhone);
+        $this->analyticsService->captureCustomerPhone($request, $effectivePhone);
 
         $cart = session()->get('cart', []);
         if (empty($cart)) {
@@ -126,6 +152,10 @@ class CheckoutController extends Controller
 
     public function quickOrder(Request $request): RedirectResponse
     {
+        $submittedPhone = trim((string) $request->input('customer_phone', ''));
+        $effectivePhone = $submittedPhone !== '' ? $submittedPhone : $this->resolveSavedPhone();
+        $request->merge(['customer_phone' => $effectivePhone]);
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'required|integer|min:1',
@@ -137,6 +167,9 @@ class CheckoutController extends Controller
             'city_zone' => 'required|in:inside_dhaka,outside_dhaka',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        session()->put('customer_phone', $effectivePhone);
+        $this->analyticsService->captureCustomerPhone($request, $effectivePhone);
 
         $product = Product::findOrFail($request->product_id);
         $quantity = (int) $request->quantity;

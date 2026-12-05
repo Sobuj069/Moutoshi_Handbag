@@ -41,9 +41,27 @@
                      return (price * this.qty) + this.deliveryCharge;
                  },
                  quickDraftTimer: null,
-                 quickName: '{{ auth()->check() && !auth()->user()->is_admin ? addslashes(auth()->user()->name) : '' }}',
-                 quickPhone: '{{ auth()->check() && !auth()->user()->is_admin ? addslashes((string) auth()->user()->phone) : '' }}',
+                 quickName: @js(auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->name : ''),
+                 quickPhone: @js((string) session('customer_phone', auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : '')),
+                 hasSavedQuickPhone: @js(!empty(session('customer_phone')) || (auth()->check() && !auth()->user()->is_admin && !empty(auth()->user()->phone))),
                  quickAddress: '',
+                 init() {
+                     if (!this.quickPhone) {
+                         try {
+                             const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
+                             if (lsPhone) {
+                                 this.quickPhone = lsPhone;
+                                 this.hasSavedQuickPhone = true;
+                             }
+                         } catch (e) {}
+                     }
+                     window.addEventListener('moutoshi:phone-saved', (e) => {
+                         if (e.detail?.phone && !this.quickPhone) {
+                             this.quickPhone = e.detail.phone;
+                             this.hasSavedQuickPhone = true;
+                         }
+                     });
+                 },
                  saveQuickDraft() {
                      clearTimeout(this.quickDraftTimer);
                      this.quickDraftTimer = setTimeout(() => {
@@ -127,8 +145,11 @@
 
                  <!-- Phone Number -->
                  <div>
-                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">Mobile Number (WhatsApp) / মোবাইল নাম্বার *</label>
-                     <input type="tel" name="customer_phone" x-model="quickPhone" @input="saveQuickDraft()" @blur="saveQuickDraft()" required placeholder="01XXXXXXXXX" 
+                     <label class="block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1">
+                         Mobile Number (WhatsApp) / মোবাইল নাম্বার <span x-show="!hasSavedQuickPhone">*</span>
+                         <span x-show="hasSavedQuickPhone" x-cloak class="text-[10px] font-semibold text-emerald-700 normal-case tracking-normal ml-1">(Auto-filled • Editable)</span>
+                     </label>
+                     <input type="tel" name="customer_phone" x-model="quickPhone" @input="saveQuickDraft()" @blur="saveQuickDraft()" :required="!hasSavedQuickPhone" placeholder="01XXXXXXXXX" 
                             class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 focus:outline-none focus:border-black">
                  </div>
 

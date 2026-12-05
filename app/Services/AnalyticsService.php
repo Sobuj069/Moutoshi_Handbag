@@ -149,13 +149,15 @@ class AnalyticsService
 
             $session = AnalyticsSession::where('session_id', $sessionId)->first();
             $authCustomer = (Auth::check() && ! Auth::user()->is_admin) ? Auth::user() : null;
+            $savedPhone = trim((string) $request->session()->get('customer_phone', ''));
+            $resolvedPhone = $savedPhone !== '' ? $savedPhone : ($authCustomer?->phone ?: null);
 
             if (! $session) {
                 $session = AnalyticsSession::create([
                     'session_id' => $sessionId,
                     'user_id' => $authCustomer?->id,
                     'customer_name' => $authCustomer?->name,
-                    'customer_phone' => $authCustomer?->phone,
+                    'customer_phone' => $resolvedPhone,
                     'customer_email' => $authCustomer?->email,
                     'landing_path' => Str::limit($path, 500, ''),
                     'referrer_url' => $referrer ? Str::limit($referrer, 1000, '') : null,
@@ -186,6 +188,10 @@ class AnalyticsService
                 if ($authCustomer->phone && ! $session->customer_phone) {
                     $updates['customer_phone'] = $authCustomer->phone;
                 }
+            }
+
+            if ($savedPhone !== '' && ! $session->customer_phone) {
+                $updates['customer_phone'] = $savedPhone;
             }
 
             if ($session->traffic_source === 'Direct' && $detectedSource !== 'Direct') {
@@ -383,6 +389,29 @@ class AnalyticsService
                     'mode' => $quickProduct ? 'quick_cod_modal' : 'checkout_page',
                 ],
                 'created_at' => now(),
+            ]);
+        } catch (\Throwable) {
+        }
+    }
+
+    /**
+     * Attach a customer's captured mobile number to the analytics session without altering funnel stage.
+     */
+    public function captureCustomerPhone(Request $request, string $phone): void
+    {
+        $cleanPhone = Str::limit(trim($phone), 30, '');
+        if ($cleanPhone === '') {
+            return;
+        }
+
+        $session = $this->touchSession($request);
+        if (! $session) {
+            return;
+        }
+
+        try {
+            $session->update([
+                'customer_phone' => $cleanPhone,
             ]);
         } catch (\Throwable) {
         }

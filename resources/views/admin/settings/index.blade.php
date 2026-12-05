@@ -6,7 +6,7 @@
 @section('content')
 
     <div class="max-w-4xl bg-white border border-neutral-200 rounded-xs shadow-2xs p-4 sm:p-6 lg:p-8">
-        <form action="{{ route('admin.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-8">
+        <form action="{{ route('admin.settings.update') }}" method="POST" enctype="multipart/form-data" autocomplete="off" class="space-y-8">
             @csrf
 
             <!-- 1. Store Identity -->
@@ -166,6 +166,7 @@
                             Client ID *
                         </label>
                         <input type="text" name="pathao_client_id" id="pathao_client_id_input" value="{{ $settings['pathao_client_id'] ?? '' }}"
+                               autocomplete="off"
                                placeholder="Your Pathao Developer Client ID"
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
                     </div>
@@ -174,9 +175,14 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                             Client Secret / Key *
                         </label>
-                        <input type="password" name="pathao_client_secret" id="pathao_client_secret_input" value="{{ $settings['pathao_client_secret'] ?? '' }}"
-                               placeholder="Your Pathao Client Secret"
-                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        <div class="relative">
+                            <input type="password" name="pathao_client_secret" id="pathao_client_secret_input" value="{{ $settings['pathao_client_secret'] ?? '' }}"
+                                   autocomplete="new-password"
+                                   placeholder="Your Pathao Client Secret"
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('pathao_client_secret_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
                     </div>
 
                     <div>
@@ -184,6 +190,7 @@
                             Pathao Merchant Email / Username *
                         </label>
                         <input type="text" name="pathao_client_email" id="pathao_email_input" value="{{ $settings['pathao_client_email'] ?? '' }}"
+                               autocomplete="off" data-lpignore="true"
                                placeholder="e.g. merchant@moutoshihandbag.shop"
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
                     </div>
@@ -192,19 +199,30 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                             Pathao Account Password *
                         </label>
-                        <input type="password" name="pathao_client_password" id="pathao_password_input" value="{{ $settings['pathao_client_password'] ?? '' }}"
-                               placeholder="Your Pathao account password"
-                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        <div class="relative">
+                            <input type="password" name="pathao_client_password" id="pathao_password_input" value="{{ $settings['pathao_client_password'] ?? '' }}"
+                                   autocomplete="new-password"
+                                   placeholder="Your Pathao account password"
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                            <button type="button" onclick="toggleFieldVisibility('pathao_password_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Test Connection Trigger & Result Box -->
-                <div class="mt-5 pt-4 border-t border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <button type="button" id="btnTestPathao"
-                            class="px-4 py-2 bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs flex items-center gap-2">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                        Test Connection & Fetch Stores
-                    </button>
+                <!-- Test Connection Trigger & Save Button -->
+                <div class="mt-5 pt-4 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button" id="btnTestPathao"
+                                class="px-4 py-2 bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs flex items-center gap-2 cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            Test Connection &amp; Fetch Stores
+                        </button>
+                        <button type="submit"
+                                class="px-4 py-2 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs cursor-pointer">
+                            Save Pathao Settings
+                        </button>
+                    </div>
                     <span id="testPathaoStatus" class="text-xs font-medium text-neutral-600"></span>
                 </div>
 
@@ -306,18 +324,28 @@
                             <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                                 Meta App Secret
                             </label>
-                            <input type="password" name="fb_app_secret" id="fb_app_secret_input" value="{{ $settings['fb_app_secret'] ?? '' }}"
-                                   placeholder="Used for webhook verification & token exchange"
-                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <div class="relative">
+                                <input type="password" name="fb_app_secret" id="fb_app_secret_input" value="{{ $settings['fb_app_secret'] ?? '' }}"
+                                       autocomplete="new-password"
+                                       placeholder="Used for webhook verification & token exchange"
+                                       class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                                <button type="button" onclick="toggleFieldVisibility('fb_app_secret_input')"
+                                        class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                            </div>
                         </div>
 
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                                 Never-Expiring Page Access Token *
                             </label>
-                            <input type="password" name="fb_page_access_token" id="fb_page_token_input" value="{{ $settings['fb_page_access_token'] ?? '' }}"
-                                   placeholder="EAA..."
-                                   class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <div class="relative">
+                                <input type="password" name="fb_page_access_token" id="fb_page_token_input" value="{{ $settings['fb_page_access_token'] ?? '' }}"
+                                       autocomplete="new-password"
+                                       placeholder="EAA..."
+                                       class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                                <button type="button" onclick="toggleFieldVisibility('fb_page_token_input')"
+                                        class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                            </div>
                         </div>
 
                         <div>
@@ -457,6 +485,12 @@
 
     <!-- Script for Pathao Live Test Connection -->
     <script>
+        function toggleFieldVisibility(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.type = el.type === 'password' ? 'text' : 'password';
+        }
+
         document.getElementById('btnTestPathao')?.addEventListener('click', function() {
             const btn = this;
             const statusText = document.getElementById('testPathaoStatus');
@@ -470,6 +504,7 @@
             const payload = {
                 _token: '{{ csrf_token() }}',
                 pathao_environment: document.getElementById('pathao_env_select').value,
+                pathao_store_id: document.getElementById('pathao_store_input').value,
                 pathao_client_id: document.getElementById('pathao_client_id_input').value,
                 pathao_client_secret: document.getElementById('pathao_client_secret_input').value,
                 pathao_client_email: document.getElementById('pathao_email_input').value,

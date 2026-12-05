@@ -151,4 +151,27 @@ class AdminTest extends TestCase
         $this->assertNotNull($admin);
         $this->assertTrue((bool) $admin->is_admin);
     }
+
+    public function test_admin_can_save_and_persist_pathao_settings(): void
+    {
+        $admin = User::where('email', 'admin@thepatchee.com')->first();
+
+        $response = $this->actingAs($admin)->post('/admin/settings', [
+            'pathao_environment' => 'production',
+            'pathao_store_id' => '98765',
+            'pathao_client_id' => 'CLIENT_ID_ABC',
+            'pathao_client_secret' => 'CLIENT_SECRET_XYZ',
+            'pathao_client_email' => 'merchant@moutoshihandbag.shop',
+            'pathao_client_password' => 'secret_pass_123',
+        ]);
+
+        $response->assertRedirect();
+
+        $settingsPage = $this->actingAs($admin)->get('/admin/settings');
+        $settingsPage->assertStatus(200);
+        $settingsPage->assertSee('CLIENT_ID_ABC');
+        $settingsPage->assertSee('98765');
+        $settingsPage->assertSee('merchant@moutoshihandbag.shop');
+        $settingsPage->assertSee('Configured');
+    }
 }

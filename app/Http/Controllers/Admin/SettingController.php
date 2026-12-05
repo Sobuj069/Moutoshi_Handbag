@@ -101,6 +101,20 @@ class SettingController extends Controller
 
         $result = $pathaoService->testConnection($credentials);
 
+        if ($result['success']) {
+            Setting::set('pathao_environment', $credentials['environment']);
+            Setting::set('pathao_client_id', $credentials['client_id']);
+            Setting::set('pathao_client_secret', $credentials['client_secret']);
+            Setting::set('pathao_client_email', $credentials['email']);
+            Setting::set('pathao_client_password', $credentials['password']);
+            if ($request->filled('pathao_store_id')) {
+                Setting::set('pathao_store_id', $request->input('pathao_store_id'));
+            } elseif (!Setting::get('pathao_store_id') && !empty($result['stores'][0]['store_id'])) {
+                Setting::set('pathao_store_id', (string) $result['stores'][0]['store_id']);
+            }
+            $result['message'] = ($result['message'] ?? 'Connected') . ' (Credentials saved!)';
+        }
+
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json($result);
         }

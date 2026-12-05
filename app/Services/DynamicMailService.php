@@ -22,7 +22,8 @@ class DynamicMailService
         }
 
         $username = trim((string) ($overrides['mail_username'] ?? Setting::get('mail_username', '')));
-        $password = trim((string) ($overrides['mail_password'] ?? Setting::get('mail_password', '')));
+        $rawPassword = (string) ($overrides['mail_password'] ?? Setting::get('mail_password', ''));
+        $password = preg_replace('/\s+/', '', trim($rawPassword)) ?? '';
 
         if ($username === '' || $password === '') {
             return;
@@ -74,8 +75,14 @@ class DynamicMailService
      */
     public function sendOtp(string $email, string $code, int $expiryMinutes = 10): void
     {
+        if (app()->environment('testing')) {
+            Mail::to($email)->send(new CustomerOtpMail($code, $email, $expiryMinutes));
+
+            return;
+        }
+
         $this->applyDynamicConfig();
-        Mail::to($email)->send(new CustomerOtpMail($code, $email, $expiryMinutes));
+        Mail::mailer('smtp')->to($email)->send(new CustomerOtpMail($code, $email, $expiryMinutes));
     }
 
     /**
@@ -86,9 +93,21 @@ class DynamicMailService
      */
     public function testSmtpConnection(string $toEmail, array $overrides = []): array
     {
+        $username = trim((string) ($overrides['mail_username'] ?? Setting::get('mail_username', '')));
+        $password = preg_replace('/\s+/', '', trim((string) ($overrides['mail_password'] ?? Setting::get('mail_password', '')))) ?? '';
+
+        if ($username === '' || $password === '') {
+            return [
+                'success' => false,
+                'message' => 'Please enter both your Sender Gmail Address and 16-Digit Google App Password before testing.',
+            ];
+        }
+
         try {
+            $overrides['mail_username'] = $username;
+            $overrides['mail_password'] = $password;
             $this->applyDynamicConfig($overrides);
-            Mail::to($toEmail)->send(new CustomerOtpMail('123456', $toEmail, 10));
+            Mail::mailer('smtp')->to($toEmail)->send(new CustomerOtpMail('123456', $toEmail, 10));
 
             return [
                 'success' => true,

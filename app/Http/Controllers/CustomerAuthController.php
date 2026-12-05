@@ -64,6 +64,12 @@ class CustomerAuthController extends Controller
             }
         }
 
+        if (! app()->environment('testing') && ! $this->mailService->isSmtpConfigured()) {
+            return back()
+                ->withInput()
+                ->withErrors(['email' => 'Email delivery is not configured yet. Admin must set Sender Gmail & 16-digit App Password in Admin → Settings → Gmail SMTP.']);
+        }
+
         // Invalidate previous unused codes for this email
         EmailVerificationCode::where('email', $email)->whereNull('used_at')->delete();
 

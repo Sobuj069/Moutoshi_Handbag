@@ -107,6 +107,22 @@ Alpine.store('cart', {
             selectedVariant: selectedVariant || (product.variants?.[0]?.name || '')
         };
         this.buyNowModalOpen = true;
+
+        try {
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            fetch('/analytics/track', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': token || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    event_type: 'checkout_start',
+                    product_id: product.id || null,
+                }),
+            }).catch(() => {});
+        } catch (e) {}
     },
 
     closeBuyNow() {

@@ -6,15 +6,18 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class CheckoutController extends Controller
 {
-    public function index()
+    public function __construct(protected AnalyticsService $analyticsService) {}
+
+    public function index(Request $request)
     {
         $cart = session()->get('cart', []);
-        $subtotal = collect($cart)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($cart)->sum(fn ($item) => $item['price'] * $item['quantity']);
         $insideDhaka = (float) Setting::get('delivery_inside_dhaka', 80);
         $outsideDhaka = (float) Setting::get('delivery_outside_dhaka', 130);
         if ($insideDhaka <= 0 || $insideDhaka == 60) {
@@ -26,6 +29,10 @@ class CheckoutController extends Controller
             Setting::set('delivery_outside_dhaka', 130);
         }
         Setting::set('free_delivery_threshold', 0);
+
+        if (! empty($cart)) {
+            $this->analyticsService->recordCheckoutStart($request, $cart, (float) $subtotal);
+        }
 
         return view('pages.checkout', compact('cart', 'subtotal', 'insideDhaka', 'outsideDhaka'));
     }
@@ -48,16 +55,20 @@ class CheckoutController extends Controller
             return redirect()->route('shop.index')->with('error', 'Your cart is empty.');
         }
 
-        $subtotal = collect($cart)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($cart)->sum(fn ($item) => $item['price'] * $item['quantity']);
         $insideDhaka = (float) Setting::get('delivery_inside_dhaka', 80);
         $outsideDhaka = (float) Setting::get('delivery_outside_dhaka', 130);
-        if ($insideDhaka <= 0 || $insideDhaka == 60) { $insideDhaka = 80.0; }
-        if ($outsideDhaka <= 0 || $outsideDhaka == 120) { $outsideDhaka = 130.0; }
+        if ($insideDhaka <= 0 || $insideDhaka == 60) {
+            $insideDhaka = 80.0;
+        }
+        if ($outsideDhaka <= 0 || $outsideDhaka == 120) {
+            $outsideDhaka = 130.0;
+        }
 
         $deliveryCharge = ($request->city_zone === 'inside_dhaka') ? $insideDhaka : $outsideDhaka;
 
         $total = $subtotal + $deliveryCharge;
-        $orderNumber = 'MH-' . strtoupper(Str::random(2)) . rand(1000, 9999);
+        $orderNumber = 'MH-'.strtoupper(Str::random(2)).rand(1000, 9999);
 
         $order = Order::create([
             'order_number' => $orderNumber,
@@ -90,6 +101,7 @@ class CheckoutController extends Controller
         }
 
         session()->forget('cart');
+        $this->analyticsService->recordPurchase($request, $order);
 
         return redirect()->route('order.success', $order->order_number);
     }
@@ -116,7 +128,7 @@ class CheckoutController extends Controller
         $deliveryCharge = ($request->city_zone === 'inside_dhaka') ? $insideDhaka : $outsideDhaka;
 
         $total = $subtotal + $deliveryCharge;
-        $orderNumber = 'MH-' . strtoupper(Str::random(2)) . rand(1000, 9999);
+        $orderNumber = 'MH-'.strtoupper(Str::random(2)).rand(1000, 9999);
 
         $order = Order::create([
             'order_number' => $orderNumber,
@@ -144,6 +156,8 @@ class CheckoutController extends Controller
             'total' => $subtotal,
             'image_url' => $product->primary_image_url,
         ]);
+
+        $this->analyticsService->recordPurchase($request, $order);
 
         return redirect()->route('order.success', $order->order_number);
     }

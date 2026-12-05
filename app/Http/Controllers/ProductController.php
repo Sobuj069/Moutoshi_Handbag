@@ -3,19 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Services\AnalyticsService;
 use App\Services\SeoService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function __construct(protected SeoService $seoService) {}
+    public function __construct(
+        protected SeoService $seoService,
+        protected AnalyticsService $analyticsService
+    ) {}
 
-    public function show(string $slug): View
+    public function show(Request $request, string $slug): View
     {
         $product = Product::where('slug', $slug)
             ->where('is_active', true)
             ->with(['category', 'variants', 'images'])
             ->firstOrFail();
+
+        $this->analyticsService->recordProductView($request, $product);
 
         $relatedProducts = Product::where('is_active', true)
             ->where('id', '!=', $product->id)

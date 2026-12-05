@@ -4,15 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
+    public function __construct(protected AnalyticsService $analyticsService) {}
+
     public function index()
     {
         $cart = session()->get('cart', []);
         $freeShippingThreshold = (float) Setting::get('free_delivery_threshold', 0);
-        $subtotal = collect($cart)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($cart)->sum(fn ($item) => $item['price'] * $item['quantity']);
 
         return view('pages.cart', compact('cart', 'subtotal', 'freeShippingThreshold'));
     }
@@ -21,7 +24,7 @@ class CartController extends Controller
     {
         $cart = session()->get('cart', []);
         $items = array_values($cart);
-        $subtotal = collect($items)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($items)->sum(fn ($item) => $item['price'] * $item['quantity']);
         $count = collect($items)->sum('quantity');
         $freeShippingThreshold = (float) Setting::get('free_delivery_threshold', 0);
 
@@ -44,9 +47,9 @@ class CartController extends Controller
         $product = Product::findOrFail($request->product_id);
         $quantity = (int) ($request->quantity ?? 1);
         $variant = $request->variant ?? ($product->variants->first()?->name ?? 'Default');
-        
+
         $cart = session()->get('cart', []);
-        $cartKey = $product->id . '_' . md5($variant);
+        $cartKey = $product->id.'_'.md5($variant);
 
         if (isset($cart[$cartKey])) {
             $cart[$cartKey]['quantity'] += $quantity;
@@ -65,9 +68,10 @@ class CartController extends Controller
         }
 
         session()->put('cart', $cart);
+        $this->analyticsService->recordAddToCart($request, $product, $quantity, $variant, $cart);
 
         $items = array_values($cart);
-        $subtotal = collect($items)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($items)->sum(fn ($item) => $item['price'] * $item['quantity']);
         $count = collect($items)->sum('quantity');
 
         return response()->json([
@@ -96,10 +100,11 @@ class CartController extends Controller
                 $cart[$cartKey]['quantity'] = $request->quantity;
             }
             session()->put('cart', $cart);
+            $this->analyticsService->syncCartSnapshot($request, $cart);
         }
 
         $items = array_values($cart);
-        $subtotal = collect($items)->sum(fn($item) => $item['price'] * $item['quantity']);
+        $subtotal = collect($items)->sum(fn ($item) => $item['price'] * $item['quantity']);
         $count = collect($items)->sum('quantity');
 
         return response()->json([
@@ -110,9 +115,11 @@ class CartController extends Controller
         ]);
     }
 
-    public function clear()
+    public function clear(Request $request)
     {
         session()->forget('cart');
+        $this->analyticsService->syncCartSnapshot($request, []);
+
         return redirect()->route('cart.index')->with('success', 'Cart cleared.');
     }
 }

@@ -1,25 +1,29 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\ShopController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\CheckoutController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\PageController;
-use App\Http\Controllers\BlogController;
-use App\Http\Controllers\CustomerAuthController;
-use App\Http\Controllers\SitemapController;
-use App\Http\Controllers\Webhook\FacebookWebhookController;
 use App\Http\Controllers\Admin\AdminAuthController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\ProductController as AdminProductController;
-use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
-use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\BannerController as AdminBannerController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\Admin\SettingController as AdminSettingController;
+use App\Http\Controllers\BlogController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CustomerAuthController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\Webhook\FacebookWebhookController;
+use App\Models\Product;
+use App\Services\AnalyticsService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -50,6 +54,21 @@ Route::get('/cart/clear', [CartController::class, 'clear'])->name('cart.clear');
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::post('/checkout/order', [CheckoutController::class, 'process'])->name('checkout.process');
 Route::post('/quick-checkout', [CheckoutController::class, 'quickOrder'])->name('checkout.quick');
+
+// Lightweight First-Party Analytics Event Endpoint
+Route::post('/analytics/track', function (Request $request, AnalyticsService $analytics) {
+    $eventType = $request->input('event_type');
+    if ($eventType === 'checkout_start') {
+        $product = $request->filled('product_id')
+            ? Product::find($request->integer('product_id'))
+            : null;
+        $cart = session()->get('cart', []);
+        $subtotal = (float) collect($cart)->sum(fn ($item) => ($item['price'] ?? 0) * ($item['quantity'] ?? 1));
+        $analytics->recordCheckoutStart($request, $cart, $subtotal, $product);
+    }
+
+    return response()->json(['ok' => true]);
+})->name('analytics.track');
 
 // Order Confirmation & Tracking
 Route::get('/order-success/{orderNumber}', [OrderController::class, 'success'])->name('order.success');
@@ -138,6 +157,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/seo', [AdminSeoController::class, 'update'])->name('seo.update');
     Route::post('/seo/generate-missing', [AdminSeoController::class, 'generateMissing'])->name('seo.generate-missing');
     Route::post('/seo/reset-robots', [AdminSeoController::class, 'resetRobots'])->name('seo.reset-robots');
+
+    // Traffic, SEO & Conversion Funnel Analytics
+    Route::get('/analytics', [AdminAnalyticsController::class, 'index'])->name('analytics.index');
     Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/sync-storage', [AdminSettingController::class, 'syncStorage'])->name('settings.sync-storage');
     Route::post('/settings/test-pathao', [AdminSettingController::class, 'testPathao'])->name('settings.test-pathao');
@@ -160,9 +182,10 @@ Route::get('/storage/{path}', function (string $path) {
     $cleanPath = ltrim($cleanPath, '/');
 
     // 1. Check storage/app/public/
-    $storageFile = storage_path('app/public/' . $cleanPath);
+    $storageFile = storage_path('app/public/'.$cleanPath);
     if (file_exists($storageFile) && is_file($storageFile)) {
         $mime = @mime_content_type($storageFile) ?: 'application/octet-stream';
+
         return response()->file($storageFile, [
             'Content-Type' => $mime,
             'Cache-Control' => 'public, max-age=2592000',
@@ -170,9 +193,10 @@ Route::get('/storage/{path}', function (string $path) {
     }
 
     // 2. Check public/uploads/
-    $uploadFile = public_path('uploads/' . $cleanPath);
+    $uploadFile = public_path('uploads/'.$cleanPath);
     if (file_exists($uploadFile) && is_file($uploadFile)) {
         $mime = @mime_content_type($uploadFile) ?: 'application/octet-stream';
+
         return response()->file($uploadFile, [
             'Content-Type' => $mime,
             'Cache-Control' => 'public, max-age=2592000',
@@ -180,9 +204,10 @@ Route::get('/storage/{path}', function (string $path) {
     }
 
     // 3. Check public/storage/ (if physical directory)
-    $publicStorageFile = public_path('storage/' . $cleanPath);
+    $publicStorageFile = public_path('storage/'.$cleanPath);
     if (file_exists($publicStorageFile) && is_file($publicStorageFile)) {
         $mime = @mime_content_type($publicStorageFile) ?: 'application/octet-stream';
+
         return response()->file($publicStorageFile, [
             'Content-Type' => $mime,
             'Cache-Control' => 'public, max-age=2592000',
@@ -191,4 +216,3 @@ Route::get('/storage/{path}', function (string $path) {
 
     abort(404);
 })->where('path', '.*')->name('storage.fallback');
-

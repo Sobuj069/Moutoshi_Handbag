@@ -86,7 +86,7 @@
                         <p class="text-[11px] text-neutral-500">Compare incoming visitors against completed purchases &amp; checkout drop-offs</p>
                     </div>
                 </div>
-                <div class="relative h-72 w-full">
+                <div class="relative w-full" style="height: 290px;">
                     <canvas id="analyticsDailyChart"></canvas>
                 </div>
             </div>
@@ -99,7 +99,7 @@
                     </h3>
                     <p class="text-[11px] text-neutral-500">Mobile vs Desktop bag shoppers</p>
                 </div>
-                <div class="relative h-48 w-full flex items-center justify-center">
+                <div class="relative w-full flex items-center justify-center" style="height: 200px;">
                     @if(count($devices) > 0)
                         <canvas id="analyticsDeviceChart"></canvas>
                     @else

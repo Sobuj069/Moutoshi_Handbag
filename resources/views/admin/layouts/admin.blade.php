@@ -68,7 +68,7 @@
         }
     </style>
 </head>
-<body class="bg-neutral-100 font-sans text-neutral-900 antialiased" x-data="{ sidebarOpen: window.innerWidth >= 1024 }">
+<body class="bg-[#f5f6f8] font-sans text-neutral-900 antialiased" x-data="{ sidebarOpen: window.innerWidth >= 1024 }">
     
     <div class="flex h-screen overflow-hidden">
 

@@ -539,6 +539,9 @@ class AnalyticsService
             ->where('meta_title', '!=', '')
             ->count();
 
+        $chartDays = ($days !== null && $days > 0) ? min($days, 30) : ($days === 0 ? 7 : 14);
+        $dailySeries = $this->buildDailySeries($chartDays);
+
         return [
             'funnel' => [
                 'visitors' => $totalVisitors,
@@ -566,6 +569,7 @@ class AnalyticsService
             'top_searches' => $topSearches,
             'abandoned_checkout_sessions' => $abandonedCheckoutSessions->take(20),
             'abandoned_cart_sessions' => $abandonedCartSessions->take(20),
+            'daily_series' => $dailySeries,
             'seo_status' => [
                 'active_products' => $activeProducts,
                 'products_with_seo' => $productsWithSeo,
@@ -577,6 +581,60 @@ class AnalyticsService
                 'schema_enabled' => $seoSettings['seo_schema_enabled'] === '1',
                 'sitemap_url' => route('seo.sitemap'),
             ],
+        ];
+    }
+
+    /**
+     * Build day-by-day series for interactive dashboard charts (visitors, Google traffic, orders, revenue, abandoned checkouts).
+     *
+     * @return array{labels: array<int, string>, visitors: array<int, int>, google_visitors: array<int, int>, orders: array<int, int>, revenue: array<int, float>, abandoned: array<int, int>}
+     */
+    protected function buildDailySeries(int $chartDays): array
+    {
+        $startDate = Carbon::today()->subDays(max(1, $chartDays) - 1);
+
+        $sessions = AnalyticsSession::where('last_activity_at', '>=', $startDate)->get();
+        $orders = Order::where('created_at', '>=', $startDate)
+            ->where('order_status', '!=', 'cancelled')
+            ->get();
+
+        $sessionsByDay = $sessions->groupBy(fn (AnalyticsSession $s): string => ($s->last_activity_at ?? $s->created_at)->format('Y-m-d'));
+        $ordersByDay = $orders->groupBy(fn (Order $o): string => $o->created_at->format('Y-m-d'));
+
+        $labels = [];
+        $visitorsSeries = [];
+        $googleSeries = [];
+        $ordersSeries = [];
+        $revenueSeries = [];
+        $abandonedSeries = [];
+
+        for ($i = 0; $i < $chartDays; $i++) {
+            $day = $startDate->copy()->addDays($i);
+            $key = $day->format('Y-m-d');
+            $daySessions = $sessionsByDay->get($key, collect());
+            $dayOrders = $ordersByDay->get($key, collect());
+
+            $labels[] = $day->format('M d');
+            $visitorsSeries[] = $daySessions->count();
+            $googleSeries[] = $daySessions->where('traffic_source', 'Google Search')->count();
+            $ordersSeries[] = $dayOrders->count();
+            $revenueSeries[] = round((float) $dayOrders->sum('total'), 0);
+            $abandonedSeries[] = $daySessions->filter(function (AnalyticsSession $s): bool {
+                if ($s->reached_checkout_at === null) {
+                    return false;
+                }
+
+                return $s->purchased_at === null || $s->reached_checkout_at->gt($s->purchased_at);
+            })->count();
+        }
+
+        return [
+            'labels' => $labels,
+            'visitors' => $visitorsSeries,
+            'google_visitors' => $googleSeries,
+            'orders' => $ordersSeries,
+            'revenue' => $revenueSeries,
+            'abandoned' => $abandonedSeries,
         ];
     }
 }

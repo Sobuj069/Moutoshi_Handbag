@@ -159,14 +159,14 @@
                         <!-- Add to Cart (Opens Slide Drawer) -->
                         <button type="button"
                                 @click="$store.cart.addToCart({{ $product->id }}, quantity, selectedVariant)"
-                                class="w-full border-2 border-[#1c1c1c] text-[#1c1c1c] py-4 px-6 text-xs font-bold tracking-[0.2em] uppercase hover:bg-neutral-100 transition text-center shadow-xs">
+                                class="w-full border-2 border-[#1c1c1c] text-[#1c1c1c] py-4 px-6 text-xs font-bold tracking-[0.2em] uppercase hover:bg-neutral-100 transition text-center shadow-xs cursor-pointer">
                             ADD TO BAG
                         </button>
 
                         <!-- Buy It Now / 1-Click Direct to Checkout -->
                         <button type="button"
                                 @click="buyNowToCheckout({{ $product->id }}, quantity, selectedVariant)"
-                                class="w-full bg-[#1c1c1c] text-white py-4 px-6 text-xs font-bold tracking-[0.2em] uppercase hover:bg-neutral-800 transition text-center shadow-md">
+                                class="w-full bg-[#1c1c1c] text-white py-4 px-6 text-xs font-bold tracking-[0.2em] uppercase hover:bg-neutral-800 transition text-center shadow-md cursor-pointer">
                             BUY IT NOW (ক্যাশ অন ডেলিভারি)
                         </button>
                     </div>

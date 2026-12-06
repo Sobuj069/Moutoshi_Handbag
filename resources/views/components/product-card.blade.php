@@ -7,7 +7,7 @@
     $secondaryWebp = $secondaryImage ? \App\Support\ImageOptimizer::webpUrl($secondaryImage, true) : null;
 @endphp
 
-<div class="group relative flex flex-col h-full bg-white transition duration-300">
+<div x-data class="group relative flex flex-col h-full bg-white transition duration-300">
     <!-- Image Wrapper -->
     <div class="relative w-full aspect-[4/5] bg-[#f7f7f7] overflow-hidden">
         

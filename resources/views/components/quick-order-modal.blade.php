@@ -1,4 +1,5 @@
-<div x-show="$store.cart.buyNowModalOpen" 
+<div x-data
+     x-show="$store.cart.buyNowModalOpen" 
      class="fixed inset-0 z-50 overflow-y-auto" 
      x-cloak>
     <!-- Backdrop -->

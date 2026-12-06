@@ -1,4 +1,5 @@
-<div x-show="$store.cart.drawerOpen" 
+<div x-data
+     x-show="$store.cart.drawerOpen" 
      class="fixed inset-0 z-50 overflow-hidden" 
      x-cloak>
     <!-- Background overlay -->

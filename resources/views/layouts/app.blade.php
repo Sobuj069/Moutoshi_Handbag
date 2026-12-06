@@ -130,7 +130,7 @@
 
     @stack('styles')
 </head>
-<body class="bg-white text-[#1c1c1c] font-sans antialiased selection:bg-[#c9a66b] selection:text-white flex flex-col min-h-screen">
+<body x-data class="bg-white text-[#1c1c1c] font-sans antialiased selection:bg-[#c9a66b] selection:text-white flex flex-col min-h-screen">
     @if(!empty($settings['seo_gtm_id']))
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ $settings['seo_gtm_id'] }}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     @endif

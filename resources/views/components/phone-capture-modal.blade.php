@@ -1,4 +1,5 @@
-<div x-show="$store.cart.phoneModalOpen"
+<div x-data
+     x-show="$store.cart.phoneModalOpen"
      class="fixed inset-0 z-[60] overflow-y-auto"
      x-cloak
      @keydown.escape.window="$store.cart.closePhoneModal()">

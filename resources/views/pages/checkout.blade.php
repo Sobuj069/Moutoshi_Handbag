@@ -6,81 +6,7 @@
 @section('content')
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16"
-         x-data="{
-             cityZone: 'inside_dhaka',
-             division: 'dhaka',
-             subtotal: {{ $subtotal }},
-             insideRate: {{ ($insideDhaka == 60 || !$insideDhaka) ? 80 : $insideDhaka }},
-             outsideRate: {{ ($outsideDhaka == 120 || !$outsideDhaka) ? 130 : $outsideDhaka }},
-             customerPhone: @js(old('customer_phone', $savedPhone ?? (auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : ''))),
-             hasSavedPhone: @js(!empty($savedPhone)),
-             init() {
-                 if (!this.customerPhone) {
-                     try {
-                         const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
-                         if (lsPhone) {
-                             this.customerPhone = lsPhone;
-                             this.hasSavedPhone = true;
-                             this.saveCheckoutDraft();
-                         }
-                     } catch (e) {}
-                 }
-             },
-             onPhoneInput() {
-                 const trimmed = (this.customerPhone || '').trim();
-                 if (trimmed && window.Alpine && Alpine.store('cart')) {
-                     Alpine.store('cart').setSavedPhone(trimmed);
-                 }
-                 this.saveCheckoutDraft();
-             },
-             onDivisionChange() {
-                 if (this.division === 'dhaka') {
-                     this.cityZone = 'inside_dhaka';
-                 } else {
-                     this.cityZone = 'outside_dhaka';
-                 }
-             },
-             onZoneChange(zone) {
-                 this.cityZone = zone;
-                 if (zone === 'inside_dhaka') {
-                     this.division = 'dhaka';
-                 } else if (this.division === 'dhaka') {
-                     this.division = 'chattogram';
-                 }
-             },
-             get deliveryCharge() {
-                 return (this.cityZone === 'inside_dhaka') ? this.insideRate : this.outsideRate;
-             },
-             get grandTotal() {
-                 return this.subtotal + this.deliveryCharge;
-             },
-             draftTimer: null,
-             saveCheckoutDraft() {
-                 clearTimeout(this.draftTimer);
-                 this.draftTimer = setTimeout(() => {
-                     const name = document.querySelector('input[name="customer_name"]')?.value?.trim() || '';
-                     const phone = document.querySelector('input[name="customer_phone"]')?.value?.trim() || '';
-                     const email = document.querySelector('input[name="customer_email"]')?.value?.trim() || '';
-                     const address = document.querySelector('textarea[name="delivery_address"]')?.value?.trim() || '';
-                     if (!phone && !name && !email) return;
-                     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                     fetch('{{ route("analytics.checkout-draft") }}', {
-                         method: 'POST',
-                         headers: {
-                             'Content-Type': 'application/json',
-                             'X-CSRF-TOKEN': token,
-                             'Accept': 'application/json',
-                         },
-                         body: JSON.stringify({
-                             customer_name: name,
-                             customer_phone: phone,
-                             customer_email: email,
-                             delivery_address: address,
-                         }),
-                     }).catch(() => {});
-                 }, 700);
-             }
-         }">
+         x-data="checkoutPageManager()">
         
         <div class="mb-10 text-center">
             <h1 class="text-3xl font-extrabold uppercase tracking-[0.15em] text-neutral-900 font-sans">
@@ -338,5 +264,85 @@
         @endif
 
     </div>
+
+    <script>
+        function checkoutPageManager() {
+            return {
+                cityZone: 'inside_dhaka',
+                division: 'dhaka',
+                subtotal: {{ (float) $subtotal }},
+                insideRate: {{ ($insideDhaka == 60 || !$insideDhaka) ? 80 : (float) $insideDhaka }},
+                outsideRate: {{ ($outsideDhaka == 120 || !$outsideDhaka) ? 130 : (float) $outsideDhaka }},
+                customerPhone: @json((string) old('customer_phone', $savedPhone ?? (auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : ''))),
+                hasSavedPhone: @json(!empty($savedPhone)),
+                draftTimer: null,
+                init() {
+                    if (!this.customerPhone) {
+                        try {
+                            const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
+                            if (lsPhone) {
+                                this.customerPhone = lsPhone;
+                                this.hasSavedPhone = true;
+                                this.saveCheckoutDraft();
+                            }
+                        } catch (e) {}
+                    }
+                },
+                onPhoneInput() {
+                    const trimmed = (this.customerPhone || '').trim();
+                    if (trimmed && window.Alpine && Alpine.store('cart')) {
+                        Alpine.store('cart').setSavedPhone(trimmed);
+                    }
+                    this.saveCheckoutDraft();
+                },
+                onDivisionChange() {
+                    if (this.division === 'dhaka') {
+                        this.cityZone = 'inside_dhaka';
+                    } else {
+                        this.cityZone = 'outside_dhaka';
+                    }
+                },
+                onZoneChange(zone) {
+                    this.cityZone = zone;
+                    if (zone === 'inside_dhaka') {
+                        this.division = 'dhaka';
+                    } else if (this.division === 'dhaka') {
+                        this.division = 'chattogram';
+                    }
+                },
+                get deliveryCharge() {
+                    return (this.cityZone === 'inside_dhaka') ? this.insideRate : this.outsideRate;
+                },
+                get grandTotal() {
+                    return this.subtotal + this.deliveryCharge;
+                },
+                saveCheckoutDraft() {
+                    clearTimeout(this.draftTimer);
+                    this.draftTimer = setTimeout(() => {
+                        const name = document.querySelector('input[name="customer_name"]')?.value?.trim() || '';
+                        const phone = document.querySelector('input[name="customer_phone"]')?.value?.trim() || '';
+                        const email = document.querySelector('input[name="customer_email"]')?.value?.trim() || '';
+                        const address = document.querySelector('textarea[name="delivery_address"]')?.value?.trim() || '';
+                        if (!phone && !name && !email) return;
+                        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                        fetch(@json(route('analytics.checkout-draft')), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': token,
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                customer_name: name,
+                                customer_phone: phone,
+                                customer_email: email,
+                                delivery_address: address,
+                            }),
+                        }).catch(() => {});
+                    }, 700);
+                }
+            };
+        }
+    </script>
 
 @endsection

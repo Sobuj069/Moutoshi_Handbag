@@ -210,11 +210,23 @@ class StoreAnalyticsTest extends TestCase
         $this->postJson('/cart/phone', ['customer_phone' => '01721551970'])->assertStatus(200);
         $this->postJson('/cart/add', ['product_id' => $product->id, 'quantity' => 1])->assertStatus(200);
 
-        // Checkout page auto-fills saved phone and shows editable helper
+        // Checkout page auto-fills saved phone and shows editable helper (and never leaks broken x-data JS)
         $this->get('/checkout')
             ->assertStatus(200)
             ->assertSee('01721551970')
-            ->assertSee('Auto-filled');
+            ->assertSee('Auto-filled')
+            ->assertDontSee('}, 700); } }">', false);
+
+        // Product page and Cart page render cleanly with Alpine modal handlers intact
+        $this->get('/products/'.$product->slug)
+            ->assertStatus(200)
+            ->assertSee('quickOrderModalManager()', false)
+            ->assertSee('ADD TO BAG')
+            ->assertSee('BUY IT NOW');
+
+        $this->get('/cart')
+            ->assertStatus(200)
+            ->assertSee('PROCEED TO CHECKOUT');
 
         // Submitting checkout with blank phone still succeeds using saved cart phone
         $this->post('/checkout/order', [

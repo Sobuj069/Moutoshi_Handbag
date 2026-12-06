@@ -20,72 +20,7 @@
              x-transition:leave="ease-in duration-200"
              x-transition:leave-start="opacity-100 scale-100"
              x-transition:leave-end="opacity-0 scale-95"
-             x-data="{
-                 cityZone: 'inside_dhaka',
-                 division: 'dhaka',
-                 insideDhakaRate: {{ ((float) \App\Models\Setting::get('delivery_inside_dhaka', 80) == 60 || !(float) \App\Models\Setting::get('delivery_inside_dhaka', 80)) ? 80 : (float) \App\Models\Setting::get('delivery_inside_dhaka', 80) }},
-                 outsideDhakaRate: {{ ((float) \App\Models\Setting::get('delivery_outside_dhaka', 130) == 120 || !(float) \App\Models\Setting::get('delivery_outside_dhaka', 130)) ? 130 : (float) \App\Models\Setting::get('delivery_outside_dhaka', 130) }},
-                 qty: 1,
-                 onDivisionChange() {
-                     if (this.division === 'dhaka') {
-                         this.cityZone = 'inside_dhaka';
-                     } else {
-                         this.cityZone = 'outside_dhaka';
-                     }
-                 },
-                 get deliveryCharge() {
-                     return this.cityZone === 'inside_dhaka' ? this.insideDhakaRate : this.outsideDhakaRate;
-                 },
-                 get grandTotal() {
-                     const price = $store.cart.buyNowProduct ? $store.cart.buyNowProduct.price : 0;
-                     return (price * this.qty) + this.deliveryCharge;
-                 },
-                 quickDraftTimer: null,
-                 quickName: @js(auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->name : ''),
-                 quickPhone: @js((string) session('customer_phone', auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : '')),
-                 hasSavedQuickPhone: @js(!empty(session('customer_phone')) || (auth()->check() && !auth()->user()->is_admin && !empty(auth()->user()->phone))),
-                 quickAddress: '',
-                 init() {
-                     if (!this.quickPhone) {
-                         try {
-                             const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
-                             if (lsPhone) {
-                                 this.quickPhone = lsPhone;
-                                 this.hasSavedQuickPhone = true;
-                             }
-                         } catch (e) {}
-                     }
-                     window.addEventListener('moutoshi:phone-saved', (e) => {
-                         if (e.detail?.phone && !this.quickPhone) {
-                             this.quickPhone = e.detail.phone;
-                             this.hasSavedQuickPhone = true;
-                         }
-                     });
-                 },
-                 saveQuickDraft() {
-                     clearTimeout(this.quickDraftTimer);
-                     this.quickDraftTimer = setTimeout(() => {
-                         if (!this.quickPhone.trim() && !this.quickName.trim()) return;
-                         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                         fetch('{{ route("analytics.checkout-draft") }}', {
-                             method: 'POST',
-                             headers: {
-                                 'Content-Type': 'application/json',
-                                 'X-CSRF-TOKEN': token,
-                                 'Accept': 'application/json',
-                             },
-                             body: JSON.stringify({
-                                 customer_name: this.quickName.trim(),
-                                 customer_phone: this.quickPhone.trim(),
-                                 delivery_address: this.quickAddress.trim(),
-                                 product_id: $store.cart.buyNowProduct?.id || null,
-                                 quantity: this.qty,
-                                 variant: $store.cart.buyNowProduct?.selectedVariant || '',
-                             }),
-                         }).catch(() => {});
-                     }, 700);
-                 }
-             }"
+             x-data="quickOrderModalManager()"
              class="relative bg-white w-full max-w-lg shadow-2xl p-6 md:p-8 border border-neutral-200 max-h-[90vh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-4 border-b border-neutral-200">
@@ -223,3 +158,85 @@
         </div>
     </div>
 </div>
+
+@php
+    $qoInsideRaw = (float) \App\Models\Setting::get('delivery_inside_dhaka', 80);
+    $qoOutsideRaw = (float) \App\Models\Setting::get('delivery_outside_dhaka', 130);
+    $qoInsideRate = ($qoInsideRaw == 60 || !$qoInsideRaw) ? 80 : $qoInsideRaw;
+    $qoOutsideRate = ($qoOutsideRaw == 120 || !$qoOutsideRaw) ? 130 : $qoOutsideRaw;
+    $qoCustomerName = auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->name : '';
+    $qoCustomerPhone = (string) session('customer_phone', auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : '');
+    $qoHasSavedPhone = !empty($qoCustomerPhone);
+@endphp
+<script>
+    function quickOrderModalManager() {
+        return {
+            cityZone: 'inside_dhaka',
+            division: 'dhaka',
+            insideDhakaRate: {{ $qoInsideRate }},
+            outsideDhakaRate: {{ $qoOutsideRate }},
+            qty: 1,
+            quickDraftTimer: null,
+            quickName: @json($qoCustomerName),
+            quickPhone: @json($qoCustomerPhone),
+            hasSavedQuickPhone: @json($qoHasSavedPhone),
+            quickAddress: '',
+            init() {
+                if (!this.quickPhone) {
+                    try {
+                        const lsPhone = (localStorage.getItem('moutoshi_customer_phone') || '').trim();
+                        if (lsPhone) {
+                            this.quickPhone = lsPhone;
+                            this.hasSavedQuickPhone = true;
+                        }
+                    } catch (e) {}
+                }
+                window.addEventListener('moutoshi:phone-saved', (e) => {
+                    if (e.detail?.phone && !this.quickPhone) {
+                        this.quickPhone = e.detail.phone;
+                        this.hasSavedQuickPhone = true;
+                    }
+                });
+            },
+            onDivisionChange() {
+                if (this.division === 'dhaka') {
+                    this.cityZone = 'inside_dhaka';
+                } else {
+                    this.cityZone = 'outside_dhaka';
+                }
+            },
+            get deliveryCharge() {
+                return this.cityZone === 'inside_dhaka' ? this.insideDhakaRate : this.outsideDhakaRate;
+            },
+            get grandTotal() {
+                const product = Alpine.store('cart')?.buyNowProduct;
+                const price = product ? Number(product.price || 0) : 0;
+                return (price * this.qty) + this.deliveryCharge;
+            },
+            saveQuickDraft() {
+                clearTimeout(this.quickDraftTimer);
+                this.quickDraftTimer = setTimeout(() => {
+                    if (!this.quickPhone.trim() && !this.quickName.trim()) return;
+                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    const product = Alpine.store('cart')?.buyNowProduct;
+                    fetch(@json(route('analytics.checkout-draft')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            customer_name: this.quickName.trim(),
+                            customer_phone: this.quickPhone.trim(),
+                            delivery_address: this.quickAddress.trim(),
+                            product_id: product?.id || null,
+                            quantity: this.qty,
+                            variant: product?.selectedVariant || '',
+                        }),
+                    }).catch(() => {});
+                }, 700);
+            }
+        };
+    }
+</script>

@@ -5,7 +5,7 @@
 
 @section('content')
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16" x-data="{ updating: false }">
         <div class="text-center mb-10">
             <h1 class="text-3xl font-extrabold uppercase tracking-[0.15em] text-neutral-900 font-sans">
                 SHOPPING BAG
@@ -38,18 +38,23 @@
                                     <!-- Quantity Adjustment -->
                                     <div class="flex items-center gap-4 mt-3">
                                         <div class="flex items-center border border-neutral-300">
-                                            <button type="button" 
-                                                    @click="$store.cart.updateQuantity('{{ $item['cart_key'] }}', {{ $item['quantity'] - 1 }}); window.location.reload();"
-                                                    class="px-2.5 py-1 text-xs hover:bg-neutral-100">-</button>
+                                            <button type="button"
+                                                    :disabled="updating"
+                                                    @click="updating = true; await $store.cart.updateQuantity('{{ $item['cart_key'] }}', {{ $item['quantity'] - 1 }}); window.location.reload();"
+                                                    aria-label="Decrease quantity"
+                                                    class="px-2.5 py-1 text-xs hover:bg-neutral-100 cursor-pointer disabled:opacity-50">-</button>
                                             <span class="px-3 py-1 text-xs font-bold">{{ $item['quantity'] }}</span>
-                                            <button type="button" 
-                                                    @click="$store.cart.updateQuantity('{{ $item['cart_key'] }}', {{ $item['quantity'] + 1 }}); window.location.reload();"
-                                                    class="px-2.5 py-1 text-xs hover:bg-neutral-100">+</button>
+                                            <button type="button"
+                                                    :disabled="updating"
+                                                    @click="updating = true; await $store.cart.updateQuantity('{{ $item['cart_key'] }}', {{ $item['quantity'] + 1 }}); window.location.reload();"
+                                                    aria-label="Increase quantity"
+                                                    class="px-2.5 py-1 text-xs hover:bg-neutral-100 cursor-pointer disabled:opacity-50">+</button>
                                         </div>
 
-                                        <button type="button" 
-                                                @click="$store.cart.removeItem('{{ $item['cart_key'] }}'); window.location.reload();"
-                                                class="text-xs text-red-500 hover:underline uppercase tracking-wider">
+                                        <button type="button"
+                                                :disabled="updating"
+                                                @click="updating = true; await $store.cart.removeItem('{{ $item['cart_key'] }}'); window.location.reload();"
+                                                class="text-xs text-red-600 hover:underline uppercase tracking-wider cursor-pointer disabled:opacity-50">
                                             Remove
                                         </button>
                                     </div>

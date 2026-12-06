@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\DynamicMailService;
 use App\Services\FacebookPageSyncService;
 use App\Services\FraudCheckerService;
+use App\Services\MetaConversionsService;
 use App\Services\PathaoService;
 use App\Services\ProductAiImportService;
 use App\Services\WhatsAppNotificationService;
@@ -39,6 +40,9 @@ class SettingController extends Controller
             'free_delivery_threshold',
             'facebook_url',
             'instagram_url',
+            'messenger_url',
+            'tiktok_url',
+            'youtube_url',
             'logo',
             // Pathao API Configuration
             'pathao_environment',
@@ -79,6 +83,10 @@ class SettingController extends Controller
             'whatsapp_token',
             'whatsapp_webhook_url',
             'whatsapp_webhook_token',
+            // Meta Pixel & Conversions API (Server-Side CAPI)
+            'seo_fb_pixel_id',
+            'meta_capi_access_token',
+            'meta_capi_test_event_code',
         ];
 
         foreach ($keys as $key) {
@@ -269,6 +277,26 @@ class SettingController extends Controller
                 }
             }
             $result['message'] .= ' (WhatsApp settings saved & enabled!)';
+        }
+
+        return response()->json($result);
+    }
+
+    public function testMetaCapi(Request $request, MetaConversionsService $metaCapi)
+    {
+        $overrides = [
+            'seo_fb_pixel_id' => trim((string) $request->input('seo_fb_pixel_id', Setting::get('seo_fb_pixel_id', ''))),
+            'meta_capi_access_token' => trim((string) $request->input('meta_capi_access_token', Setting::get('meta_capi_access_token', ''))),
+            'meta_capi_test_event_code' => trim((string) $request->input('meta_capi_test_event_code', Setting::get('meta_capi_test_event_code', ''))),
+        ];
+
+        $result = $metaCapi->testConnection($request, $overrides);
+
+        if ($result['success']) {
+            foreach ($overrides as $k => $v) {
+                Setting::set($k, $v);
+            }
+            $result['message'] .= ' (Meta CAPI settings saved!)';
         }
 
         return response()->json($result);

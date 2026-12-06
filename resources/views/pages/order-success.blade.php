@@ -102,6 +102,12 @@
                     <span>Delivery Charge:</span>
                     <span>৳ {{ number_format($order->delivery_charge, 0) }}</span>
                 </div>
+                @if((float) $order->discount > 0)
+                    <div class="flex justify-between text-emerald-700 font-bold">
+                        <span>Discount{{ $order->coupon_code ? ' (' . $order->coupon_code . ')' : '' }}:</span>
+                        <span>-৳ {{ number_format($order->discount, 0) }}</span>
+                    </div>
+                @endif
                 <div class="flex justify-between text-base font-extrabold text-neutral-900 pt-2 border-t border-neutral-200">
                     <span>Grand Total:</span>
                     <span>৳ {{ number_format($order->total, 0) }}</span>
@@ -122,5 +128,22 @@
         </div>
 
     </div>
+
+    @php $metaPurchase = session('meta_purchase_event'); @endphp
+    @if(!empty($metaPurchase))
+        @push('scripts')
+        <script>
+            if (typeof window.fbq === 'function') {
+                window.fbq('track', 'Purchase', {
+                    value: {{ (float) ($metaPurchase['value'] ?? $order->total) }},
+                    currency: 'BDT',
+                    content_type: 'product',
+                    content_ids: @json($metaPurchase['content_ids'] ?? []),
+                    num_items: {{ (int) ($metaPurchase['num_items'] ?? 1) }}
+                }, @json(!empty($metaPurchase['event_id']) ? ['eventID' => $metaPurchase['event_id']] : null));
+            }
+        </script>
+        @endpush
+    @endif
 
 @endsection

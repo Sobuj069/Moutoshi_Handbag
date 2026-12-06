@@ -7,8 +7,12 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
+use App\Services\BlocklistService;
+use App\Services\CouponService;
 use App\Services\DynamicMailService;
+use App\Services\MetaConversionsService;
 use App\Services\WhatsAppNotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +25,10 @@ class CheckoutController extends Controller
     public function __construct(
         protected AnalyticsService $analyticsService,
         protected DynamicMailService $mailService,
-        protected WhatsAppNotificationService $whatsAppService
+        protected WhatsAppNotificationService $whatsAppService,
+        protected CouponService $couponService,
+        protected BlocklistService $blocklistService,
+        protected MetaConversionsService $metaCapi
     ) {}
 
     public function index(Request $request): View
@@ -40,13 +47,85 @@ class CheckoutController extends Controller
         }
         Setting::set('free_delivery_threshold', 0);
 
+        $metaInitiateEventId = null;
         if (! empty($cart)) {
             $this->analyticsService->recordCheckoutStart($request, $cart, (float) $subtotal);
+            $metaInitiateEventId = $this->metaCapi->sendInitiateCheckout($request, $cart, (float) $subtotal);
         }
 
         $savedPhone = $this->resolveSavedPhone();
+        $appliedCouponCode = (string) session()->get('applied_coupon_code', '');
+        $appliedCouponDiscount = 0.0;
+        if ($appliedCouponCode !== '' && ! empty($cart)) {
+            $eval = $this->couponService->evaluate($appliedCouponCode, (float) $subtotal, (float) $insideDhaka);
+            if ($eval['valid']) {
+                $appliedCouponDiscount = $eval['discount'];
+                $appliedCouponCode = (string) $eval['code'];
+            } else {
+                session()->forget('applied_coupon_code');
+                $appliedCouponCode = '';
+            }
+        }
 
-        return view('pages.checkout', compact('cart', 'subtotal', 'insideDhaka', 'outsideDhaka', 'savedPhone'));
+        return view('pages.checkout', compact(
+            'cart',
+            'subtotal',
+            'insideDhaka',
+            'outsideDhaka',
+            'savedPhone',
+            'appliedCouponCode',
+            'appliedCouponDiscount',
+            'metaInitiateEventId'
+        ));
+    }
+
+    public function applyCoupon(Request $request): JsonResponse
+    {
+        $rawCode = trim((string) $request->input('coupon_code', ''));
+        if ($request->boolean('remove') || $rawCode === '') {
+            session()->forget('applied_coupon_code');
+
+            return response()->json([
+                'success' => true,
+                'removed' => true,
+                'code' => '',
+                'discount' => 0,
+                'message' => 'Coupon removed.',
+            ]);
+        }
+
+        $cart = session()->get('cart', []);
+        $subtotal = (float) collect($cart)->sum(fn ($item) => ((float) ($item['price'] ?? 0)) * ((int) ($item['quantity'] ?? 1)));
+        $insideDhaka = (float) Setting::get('delivery_inside_dhaka', 80);
+        $outsideDhaka = (float) Setting::get('delivery_outside_dhaka', 130);
+        if ($insideDhaka <= 0 || $insideDhaka == 60) {
+            $insideDhaka = 80.0;
+        }
+        if ($outsideDhaka <= 0 || $outsideDhaka == 120) {
+            $outsideDhaka = 130.0;
+        }
+        $deliveryCharge = $request->input('city_zone') === 'outside_dhaka' ? $outsideDhaka : $insideDhaka;
+
+        $eval = $this->couponService->evaluate($rawCode, $subtotal, $deliveryCharge);
+        if (! $eval['valid']) {
+            session()->forget('applied_coupon_code');
+
+            return response()->json([
+                'success' => false,
+                'code' => '',
+                'discount' => 0,
+                'message' => $eval['message'],
+            ], 422);
+        }
+
+        session()->put('applied_coupon_code', $eval['code']);
+
+        return response()->json([
+            'success' => true,
+            'code' => $eval['code'],
+            'discount' => $eval['discount'],
+            'message' => $eval['message'],
+        ]);
     }
 
     /**
@@ -86,6 +165,12 @@ class CheckoutController extends Controller
         session()->put('customer_phone', $effectivePhone);
         $this->analyticsService->captureCustomerPhone($request, $effectivePhone);
 
+        if ($this->blocklistService->checkAndRecordHit($effectivePhone, $request->ip())) {
+            return back()
+                ->withInput()
+                ->with('error', 'We are unable to process this order right now. Please contact our support hotline for assistance.');
+        }
+
         $cart = session()->get('cart', []);
         if (empty($cart)) {
             return redirect()->route('shop.index')->with('error', 'Your cart is empty.');
@@ -103,7 +188,18 @@ class CheckoutController extends Controller
 
         $deliveryCharge = ($request->city_zone === 'inside_dhaka') ? $insideDhaka : $outsideDhaka;
 
-        $total = $subtotal + $deliveryCharge;
+        $requestedCoupon = trim((string) $request->input('coupon_code', (string) session()->get('applied_coupon_code', '')));
+        $discount = 0.0;
+        $appliedCoupon = null;
+        if ($requestedCoupon !== '') {
+            $eval = $this->couponService->evaluate($requestedCoupon, (float) $subtotal, (float) $deliveryCharge);
+            if ($eval['valid'] && $eval['coupon']) {
+                $discount = $eval['discount'];
+                $appliedCoupon = $eval['coupon'];
+            }
+        }
+
+        $total = max(0.0, ($subtotal + $deliveryCharge) - $discount);
         $orderNumber = 'MH-'.strtoupper(Str::random(2)).rand(1000, 9999);
 
         $customerEmail = $request->filled('customer_email')
@@ -115,17 +211,23 @@ class CheckoutController extends Controller
             'customer_name' => $request->customer_name,
             'customer_phone' => $request->customer_phone,
             'customer_email' => $customerEmail,
+            'customer_ip' => $request->ip(),
             'delivery_address' => $request->delivery_address,
             'city_zone' => $request->city_zone,
             'delivery_charge' => $deliveryCharge,
             'subtotal' => $subtotal,
-            'discount' => 0.00,
+            'discount' => $discount,
+            'coupon_code' => $appliedCoupon?->code,
             'total' => $total,
             'payment_method' => $request->payment_method ?? 'cash_on_delivery',
             'payment_status' => 'pending',
             'order_status' => 'pending',
             'notes' => $request->notes,
         ]);
+
+        if ($appliedCoupon) {
+            $appliedCoupon->increment('used_count');
+        }
 
         foreach ($cart as $item) {
             OrderItem::create([
@@ -140,14 +242,22 @@ class CheckoutController extends Controller
             ]);
         }
 
-        session()->forget('cart');
+        session()->forget(['cart', 'applied_coupon_code']);
         $this->analyticsService->recordPurchase($request, $order);
+        $metaPurchaseEventId = $this->metaCapi->sendPurchase($request, $order);
 
         $notifications = $this->dispatchOrderNotifications($order);
 
         return redirect()
             ->route('order.success', $order->order_number)
-            ->with('order_notifications', $notifications);
+            ->with('order_notifications', $notifications)
+            ->with('meta_purchase_event', [
+                'event_id' => $metaPurchaseEventId,
+                'order_number' => $order->order_number,
+                'value' => (float) $order->total,
+                'num_items' => (int) $order->items()->sum('quantity'),
+                'content_ids' => $order->items()->pluck('product_id')->filter()->map(fn ($id): string => (string) $id)->values()->all(),
+            ]);
     }
 
     public function quickOrder(Request $request): RedirectResponse
@@ -171,6 +281,12 @@ class CheckoutController extends Controller
         session()->put('customer_phone', $effectivePhone);
         $this->analyticsService->captureCustomerPhone($request, $effectivePhone);
 
+        if ($this->blocklistService->checkAndRecordHit($effectivePhone, $request->ip())) {
+            return back()
+                ->withInput()
+                ->with('error', 'We are unable to process this order right now. Please contact our support hotline for assistance.');
+        }
+
         $product = Product::findOrFail($request->product_id);
         $quantity = (int) $request->quantity;
         $subtotal = $product->price * $quantity;
@@ -191,6 +307,7 @@ class CheckoutController extends Controller
             'customer_name' => $request->customer_name,
             'customer_phone' => $request->customer_phone,
             'customer_email' => $customerEmail,
+            'customer_ip' => $request->ip(),
             'delivery_address' => $request->delivery_address,
             'city_zone' => $request->city_zone,
             'delivery_charge' => $deliveryCharge,
@@ -215,12 +332,20 @@ class CheckoutController extends Controller
         ]);
 
         $this->analyticsService->recordPurchase($request, $order);
+        $metaPurchaseEventId = $this->metaCapi->sendPurchase($request, $order);
 
         $notifications = $this->dispatchOrderNotifications($order);
 
         return redirect()
             ->route('order.success', $order->order_number)
-            ->with('order_notifications', $notifications);
+            ->with('order_notifications', $notifications)
+            ->with('meta_purchase_event', [
+                'event_id' => $metaPurchaseEventId,
+                'order_number' => $order->order_number,
+                'value' => (float) $order->total,
+                'num_items' => $quantity,
+                'content_ids' => [(string) $product->id],
+            ]);
     }
 
     /**

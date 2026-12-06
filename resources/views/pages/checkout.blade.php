@@ -230,6 +230,35 @@
                             @endforeach
                         </div>
 
+                        <!-- Promo / Coupon Code -->
+                        <div class="pt-4 border-t border-neutral-200 space-y-2">
+                            <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-neutral-700">
+                                🎟️ Promo / Coupon Code (Optional)
+                            </label>
+                            <div class="flex gap-2">
+                                <input id="checkout-coupon-input"
+                                       type="text"
+                                       x-model="couponInput"
+                                       @keydown.enter.prevent="applyCoupon()"
+                                       placeholder="e.g. EID10, FREEDELIVERY"
+                                       class="flex-1 text-xs px-3 py-2 border border-neutral-300 bg-white font-mono uppercase focus:outline-none focus:border-black">
+                                <button type="button"
+                                        @click="applyCoupon()"
+                                        :disabled="couponBusy"
+                                        class="px-4 py-2 bg-[#1c1c1c] hover:bg-black text-white text-[11px] font-bold uppercase tracking-wider transition cursor-pointer disabled:opacity-50">
+                                    <span x-text="couponBusy ? '...' : 'Apply'"></span>
+                                </button>
+                            </div>
+                            <input type="hidden" name="coupon_code" :value="appliedCouponCode">
+                            <div x-show="appliedCouponCode" x-cloak class="flex items-center justify-between bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] text-emerald-800">
+                                <span>✓ Applied: <strong class="font-mono" x-text="appliedCouponCode"></strong> (-৳<span x-text="discountAmount.toLocaleString()"></span>)</span>
+                                <button type="button" @click="removeCoupon()" class="text-red-600 font-bold underline cursor-pointer">Remove</button>
+                            </div>
+                            <p x-show="couponFeedback" x-cloak
+                               :class="couponError ? 'text-red-600' : 'text-emerald-700'"
+                               class="text-[11px] font-semibold" x-text="couponFeedback"></p>
+                        </div>
+
                         <!-- Calculations -->
                         <div class="pt-4 border-t border-neutral-200 space-y-2 text-xs">
                             <div class="flex justify-between text-neutral-600">
@@ -239,6 +268,10 @@
                             <div class="flex justify-between text-neutral-600">
                                 <span>Delivery Charge:</span>
                                 <span class="font-bold text-neutral-900" x-text="'৳ ' + deliveryCharge">৳ {{ ($insideDhaka == 60 || !$insideDhaka) ? 80 : $insideDhaka }}</span>
+                            </div>
+                            <div x-show="discountAmount > 0" x-cloak class="flex justify-between text-emerald-700 font-bold">
+                                <span>Coupon Discount (<span x-text="appliedCouponCode"></span>):</span>
+                                <span>-৳ <span x-text="discountAmount.toLocaleString()"></span></span>
                             </div>
                             <div class="flex justify-between text-base font-extrabold text-neutral-950 pt-3 border-t border-neutral-200">
                                 <span>Total Payable:</span>
@@ -275,6 +308,12 @@
                 outsideRate: {{ ($outsideDhaka == 120 || !$outsideDhaka) ? 130 : (float) $outsideDhaka }},
                 customerPhone: @json((string) old('customer_phone', $savedPhone ?? (auth()->check() && !auth()->user()->is_admin ? (string) auth()->user()->phone : ''))),
                 hasSavedPhone: @json(!empty($savedPhone)),
+                couponInput: @json((string) ($appliedCouponCode ?? '')),
+                appliedCouponCode: @json((string) ($appliedCouponCode ?? '')),
+                discountAmount: {{ (float) ($appliedCouponDiscount ?? 0) }},
+                couponBusy: false,
+                couponFeedback: '',
+                couponError: false,
                 draftTimer: null,
                 init() {
                     if (!this.customerPhone) {
@@ -287,6 +326,79 @@
                             }
                         } catch (e) {}
                     }
+                    const initEventId = @json($metaInitiateEventId ?? null);
+                    if (typeof window.fbq === 'function' && this.subtotal > 0 && initEventId) {
+                        window.fbq('track', 'InitiateCheckout', {
+                            value: this.subtotal,
+                            currency: 'BDT',
+                            content_type: 'product'
+                        }, { eventID: initEventId });
+                    }
+                },
+                async applyCoupon() {
+                    const code = (this.couponInput || '').trim();
+                    if (!code) {
+                        this.couponError = true;
+                        this.couponFeedback = 'Please enter a coupon code.';
+                        return;
+                    }
+                    this.couponBusy = true;
+                    this.couponFeedback = '';
+                    this.couponError = false;
+                    try {
+                        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                        const res = await fetch(@json(route('checkout.apply-coupon')), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': token,
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                coupon_code: code,
+                                city_zone: this.cityZone,
+                            }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            this.appliedCouponCode = data.code || code.toUpperCase();
+                            this.couponInput = this.appliedCouponCode;
+                            this.discountAmount = Number(data.discount || 0);
+                            this.couponError = false;
+                            this.couponFeedback = data.message || 'Coupon applied!';
+                        } else {
+                            this.appliedCouponCode = '';
+                            this.discountAmount = 0;
+                            this.couponError = true;
+                            this.couponFeedback = data.message || 'Invalid coupon code.';
+                        }
+                    } catch (e) {
+                        this.couponError = true;
+                        this.couponFeedback = 'Could not verify coupon right now.';
+                    } finally {
+                        this.couponBusy = false;
+                    }
+                },
+                async removeCoupon() {
+                    this.couponBusy = true;
+                    try {
+                        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                        await fetch(@json(route('checkout.apply-coupon')), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': token,
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ remove: true }),
+                        });
+                    } catch (e) {}
+                    this.appliedCouponCode = '';
+                    this.couponInput = '';
+                    this.discountAmount = 0;
+                    this.couponFeedback = '';
+                    this.couponError = false;
+                    this.couponBusy = false;
                 },
                 onPhoneInput() {
                     const trimmed = (this.customerPhone || '').trim();
@@ -301,6 +413,9 @@
                     } else {
                         this.cityZone = 'outside_dhaka';
                     }
+                    if (this.appliedCouponCode) {
+                        this.applyCoupon();
+                    }
                 },
                 onZoneChange(zone) {
                     this.cityZone = zone;
@@ -309,12 +424,15 @@
                     } else if (this.division === 'dhaka') {
                         this.division = 'chattogram';
                     }
+                    if (this.appliedCouponCode) {
+                        this.applyCoupon();
+                    }
                 },
                 get deliveryCharge() {
                     return (this.cityZone === 'inside_dhaka') ? this.insideRate : this.outsideRate;
                 },
                 get grandTotal() {
-                    return this.subtotal + this.deliveryCharge;
+                    return Math.max(0, (this.subtotal + this.deliveryCharge) - (Number(this.discountAmount) || 0));
                 },
                 saveCheckoutDraft() {
                     clearTimeout(this.draftTimer);

@@ -3,7 +3,9 @@
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\BannerController as AdminBannerController;
+use App\Http\Controllers\Admin\BlocklistController as AdminBlocklistController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
@@ -58,6 +60,7 @@ Route::get('/cart/clear', [CartController::class, 'clear'])->name('cart.clear');
 
 // Checkout Routes
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::post('/checkout/apply-coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.apply-coupon');
 Route::post('/checkout/order', [CheckoutController::class, 'process'])->name('checkout.process');
 Route::post('/quick-checkout', [CheckoutController::class, 'quickOrder'])->name('checkout.quick');
 
@@ -175,15 +178,28 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/fraud-check', [AdminOrderController::class, 'fraudCheck'])->name('orders.fraud-check');
     Route::post('/orders/bulk-whatsapp', [AdminOrderController::class, 'bulkWhatsApp'])->name('orders.bulk-whatsapp');
+    Route::get('/orders/bulk-labels', [AdminOrderController::class, 'bulkLabels'])->name('orders.bulk-labels');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/items', [AdminOrderController::class, 'updateItems'])->name('orders.update-items');
     Route::post('/orders/{order}/customer', [AdminOrderController::class, 'updateCustomer'])->name('orders.update-customer');
     Route::post('/orders/{order}/send-pathao', [AdminOrderController::class, 'sendToPathao'])->name('orders.send-pathao');
     Route::post('/orders/{order}/track-pathao', [AdminOrderController::class, 'trackPathao'])->name('orders.track-pathao');
+    Route::post('/orders/{order}/block', [AdminBlocklistController::class, 'blockFromOrder'])->name('orders.block');
     Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice'])->name('orders.invoice');
     Route::get('/pathao/zones', [AdminOrderController::class, 'getPathaoZones'])->name('pathao.zones');
     Route::get('/pathao/areas', [AdminOrderController::class, 'getPathaoAreas'])->name('pathao.areas');
+
+    // Coupons & Promo Codes
+    Route::get('/coupons', [AdminCouponController::class, 'index'])->name('coupons.index');
+    Route::post('/coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
+    Route::post('/coupons/{coupon}/toggle', [AdminCouponController::class, 'toggle'])->name('coupons.toggle');
+    Route::delete('/coupons/{coupon}', [AdminCouponController::class, 'destroy'])->name('coupons.destroy');
+
+    // Fake Order IP & Phone Blocklist
+    Route::get('/blocklist', [AdminBlocklistController::class, 'index'])->name('blocklist.index');
+    Route::post('/blocklist', [AdminBlocklistController::class, 'store'])->name('blocklist.store');
+    Route::delete('/blocklist/{blockedCustomer}', [AdminBlocklistController::class, 'destroy'])->name('blocklist.destroy');
 
     // Settings
     Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
@@ -205,6 +221,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/test-fraud-checker', [AdminSettingController::class, 'testFraudChecker'])->name('settings.test-fraud-checker');
     Route::post('/settings/test-mail', [AdminSettingController::class, 'testMail'])->name('settings.test-mail');
     Route::post('/settings/test-whatsapp', [AdminSettingController::class, 'testWhatsApp'])->name('settings.test-whatsapp');
+    Route::post('/settings/test-meta-capi', [AdminSettingController::class, 'testMetaCapi'])->name('settings.test-meta-capi');
 });
 
 /*

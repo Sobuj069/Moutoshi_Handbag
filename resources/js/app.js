@@ -190,6 +190,15 @@ Alpine.store('cart', {
                 this.items = data.items;
                 this.count = data.count;
                 this.subtotal = data.subtotal;
+                if (typeof window.fbq === 'function' && data.added_product) {
+                    window.fbq('track', 'AddToCart', {
+                        content_ids: [String(data.added_product.id)],
+                        content_name: data.added_product.name,
+                        content_type: 'product',
+                        value: Number(data.added_product.value || 0),
+                        currency: 'BDT',
+                    }, data.meta_event_id ? { eventID: data.meta_event_id } : undefined);
+                }
                 if (options.redirectToCheckout) {
                     window.location.href = '/checkout';
                 } else {

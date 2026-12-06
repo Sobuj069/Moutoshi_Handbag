@@ -170,6 +170,9 @@
     <!-- 1-Click Cash on Delivery Quick Order Modal -->
     <x-quick-order-modal />
 
+    <!-- Product-Aware Floating WhatsApp & Messenger Chat -->
+    <x-floating-chat :product="$product ?? null" />
+
     <!-- Footer -->
     <x-footer />
 

@@ -735,6 +735,59 @@
                 <div id="testWaResult" class="hidden p-3 text-xs rounded-xs border"></div>
             </div>
 
+            <!-- 11. Meta Pixel & Server-Side Conversions API (CAPI) -->
+            <div id="meta-capi-section" class="bg-blue-50/40 border border-blue-200 p-6 rounded-xs space-y-4">
+                <div class="border-b border-blue-200/80 pb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                            📊 11. META PIXEL &amp; CONVERSIONS API (SERVER-SIDE CAPI)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-1">
+                            Sends deduplicated <strong>ViewContent</strong>, <strong>AddToCart</strong>, <strong>InitiateCheckout</strong> &amp; <strong>Purchase</strong> events directly from your server to Meta Ads — bypasses iOS &amp; AdBlocker data loss.
+                        </p>
+                    </div>
+                    @if(!empty($settings['seo_fb_pixel_id']) && !empty($settings['meta_capi_access_token']))
+                        <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase rounded-xs">CAPI ACTIVE</span>
+                    @else
+                        <span class="px-2.5 py-1 bg-neutral-100 text-neutral-600 border border-neutral-200 text-[10px] font-bold uppercase rounded-xs">NOT CONFIGURED</span>
+                    @endif
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Meta Pixel ID *</label>
+                        <input type="text" name="seo_fb_pixel_id" id="capi_pixel_id_input" value="{{ $settings['seo_fb_pixel_id'] ?? '' }}"
+                               placeholder="e.g. 123456789012345"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">CAPI Access Token *</label>
+                        <div class="relative">
+                            <input type="password" name="meta_capi_access_token" id="capi_token_input" value="{{ $settings['meta_capi_access_token'] ?? '' }}"
+                                   autocomplete="new-password" placeholder="EAA..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('capi_token_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Test Event Code (Optional)</label>
+                        <input type="text" name="meta_capi_test_event_code" id="capi_test_code_input" value="{{ $settings['meta_capi_test_event_code'] ?? '' }}"
+                               placeholder="e.g. TEST12345 (clear when live)"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-blue-200/80">
+                    <button type="button" id="btnTestMetaCapi"
+                            class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        ⚡ Send Test CAPI Event
+                    </button>
+                    <span id="testCapiStatus" class="text-xs font-medium text-neutral-600"></span>
+                </div>
+                <div id="testCapiResult" class="hidden p-3 text-xs rounded-xs border"></div>
+            </div>
+
             <div class="pt-6 border-t border-neutral-200">
                 <button type="submit" class="px-8 py-3.5 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs shadow-sm">
                     Save Store Settings
@@ -1191,6 +1244,49 @@
                 resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
                 resultEl.innerText = err.message;
             });
+        });
+
+        document.getElementById('btnTestMetaCapi')?.addEventListener('click', async function() {
+            const btn = this;
+            const statusEl = document.getElementById('testCapiStatus');
+            const resultBox = document.getElementById('testCapiResult');
+            const pixelId = document.getElementById('capi_pixel_id_input')?.value?.trim() || '';
+            const token = document.getElementById('capi_token_input')?.value?.trim() || '';
+            const testCode = document.getElementById('capi_test_code_input')?.value?.trim() || '';
+
+            btn.disabled = true;
+            btn.textContent = 'Sending Test Event...';
+            statusEl.textContent = 'Contacting Meta Graph API...';
+            resultBox.classList.add('hidden');
+
+            try {
+                const res = await fetch('{{ route("admin.settings.test-meta-capi") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        seo_fb_pixel_id: pixelId,
+                        meta_capi_access_token: token,
+                        meta_capi_test_event_code: testCode
+                    })
+                });
+                const data = await res.json();
+                resultBox.classList.remove('hidden');
+                statusEl.textContent = data.success ? '✓ CAPI Event Received!' : '✕ Failed';
+                resultBox.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-red-50 border-red-300 text-red-700');
+                resultBox.textContent = data.message || 'Done';
+            } catch (e) {
+                statusEl.textContent = '✕ Request error';
+                resultBox.classList.remove('hidden');
+                resultBox.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-300 text-red-700';
+                resultBox.textContent = e.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '⚡ Send Test CAPI Event';
+            }
         });
     </script>
 

@@ -140,6 +140,16 @@
             </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="openBulkLabels('thermal')"
+                    class="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+                <span>🖨️</span>
+                <span>Thermal 4×6 (<span x-text="selectedIds.length"></span>)</span>
+            </button>
+            <button type="button" @click="openBulkLabels('a4')"
+                    class="px-3.5 py-2 bg-neutral-100 hover:bg-white text-neutral-900 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+                <span>📄</span>
+                <span>A4 Labels</span>
+            </button>
             <button type="button" @click="openBulkWhatsAppModal()"
                     class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-extrabold uppercase tracking-wider rounded-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
                 <span>🖼️</span>
@@ -283,6 +293,16 @@
                                                 <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                                                 <span>Print Invoice</span>
                                             </a>
+
+                                            <form action="{{ route('admin.orders.block', $order->id) }}" method="POST"
+                                                  onsubmit="return confirm('Block phone {{ $order->customer_phone }} (and IP if recorded) from placing future orders?')">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-bold transition cursor-pointer">
+                                                    <span class="w-4 text-center">🚫</span>
+                                                    <span>Block Phone / IP</span>
+                                                </button>
+                                            </form>
                                         </div>
 
                                         <!-- Quick Status Change Options -->
@@ -625,6 +645,13 @@
 
                 clearSelection() {
                     this.selectedIds = [];
+                },
+
+                openBulkLabels(layout = 'thermal') {
+                    if (this.selectedIds.length === 0) return;
+                    const ordered = this.pageOrderIds.filter(id => this.selectedIds.includes(id));
+                    const url = '{{ route("admin.orders.bulk-labels") }}' + '?ids=' + ordered.join(',') + '&layout=' + encodeURIComponent(layout);
+                    window.open(url, '_blank', 'noopener,noreferrer');
                 },
 
                 showToast(msg) {

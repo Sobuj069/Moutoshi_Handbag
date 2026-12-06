@@ -381,6 +381,16 @@
 
     @push('scripts')
     <script>
+        if (typeof window.fbq === 'function') {
+            window.fbq('track', 'ViewContent', {
+                content_ids: [@json((string) $product->id)],
+                content_name: @json($product->title),
+                content_type: 'product',
+                value: {{ (float) $product->price }},
+                currency: 'BDT'
+            }, @json(!empty($metaViewEventId) ? ['eventID' => $metaViewEventId] : null));
+        }
+
         function buyNowToCheckout(productId, quantity, variant) {
             if (window.Alpine && Alpine.store('cart')) {
                 Alpine.store('cart').addToCart(productId, quantity || 1, variant || '', { redirectToCheckout: true });

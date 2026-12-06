@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
+use App\Services\MetaConversionsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class CartController extends Controller
 {
-    public function __construct(protected AnalyticsService $analyticsService) {}
+    public function __construct(
+        protected AnalyticsService $analyticsService,
+        protected MetaConversionsService $metaCapi
+    ) {}
 
     /**
      * Resolve the customer's previously saved phone number from session or customer account.
@@ -133,6 +137,7 @@ class CartController extends Controller
 
         session()->put('cart', $cart);
         $this->analyticsService->recordAddToCart($request, $product, $quantity, $variant, $cart);
+        $metaEventId = $this->metaCapi->sendAddToCart($request, $product, $quantity);
 
         $items = array_values($cart);
         $subtotal = collect($items)->sum(fn ($item) => $item['price'] * $item['quantity']);
@@ -144,6 +149,13 @@ class CartController extends Controller
             'items' => $items,
             'count' => $count,
             'subtotal' => $subtotal,
+            'meta_event_id' => $metaEventId,
+            'added_product' => [
+                'id' => (string) $product->id,
+                'name' => $product->title,
+                'value' => round((float) $product->price * $quantity, 2),
+                'quantity' => $quantity,
+            ],
         ]);
     }
 

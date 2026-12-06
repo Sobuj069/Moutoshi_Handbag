@@ -364,4 +364,37 @@ class OrderController extends Controller
 
         return view('admin.orders.invoice', compact('order'));
     }
+
+    public function bulkLabels(Request $request)
+    {
+        $rawIds = (string) $request->query('ids', '');
+        $ids = collect(explode(',', $rawIds))
+            ->map(fn (string $v): int => (int) trim($v))
+            ->filter(fn (int $v): bool => $v > 0)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return redirect()->route('admin.orders.index')
+                ->with('error', 'Please select at least one order to print packing labels.');
+        }
+
+        $ordersById = Order::with('items')
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        $orders = $ids->map(fn (int $id) => $ordersById->get($id))->filter()->values();
+
+        if ($orders->isEmpty()) {
+            return redirect()->route('admin.orders.index')
+                ->with('error', 'No matching orders found for label printing.');
+        }
+
+        $layout = $request->query('layout', 'thermal') === 'a4' ? 'a4' : 'thermal';
+        $storePhone = (string) Setting::get('phone', '+880 1721-551970');
+        $storeAddress = (string) Setting::get('address', 'Dhaka, Bangladesh');
+
+        return view('admin.orders.bulk-labels', compact('orders', 'layout', 'storePhone', 'storeAddress'));
+    }
 }

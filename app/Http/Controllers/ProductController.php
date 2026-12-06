@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Services\AnalyticsService;
+use App\Services\MetaConversionsService;
 use App\Services\SeoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +15,8 @@ class ProductController extends Controller
 {
     public function __construct(
         protected SeoService $seoService,
-        protected AnalyticsService $analyticsService
+        protected AnalyticsService $analyticsService,
+        protected MetaConversionsService $metaCapi
     ) {}
 
     public function show(Request $request, string $slug): View
@@ -25,6 +27,7 @@ class ProductController extends Controller
             ->firstOrFail();
 
         $this->analyticsService->recordProductView($request, $product);
+        $metaViewEventId = $this->metaCapi->sendViewContent($request, $product);
 
         $approvedReviews = $product->approvedReviews;
         $reviewCount = $approvedReviews->count();
@@ -58,7 +61,8 @@ class ProductController extends Controller
             'reviewCount',
             'avgRating',
             'userReview',
-            'seo'
+            'seo',
+            'metaViewEventId'
         ));
     }
 }

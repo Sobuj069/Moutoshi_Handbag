@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Services\FraudCheckerService;
 use App\Services\PathaoService;
+use App\Services\PrintDesignService;
 use App\Services\WhatsAppNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -366,8 +367,9 @@ class OrderController extends Controller
     public function invoice(Order $order)
     {
         $order->load(['items.product']);
+        $invoiceDesign = PrintDesignService::getInvoiceDesign();
 
-        return view('admin.orders.invoice', compact('order'));
+        return view('admin.orders.invoice', compact('order', 'invoiceDesign'));
     }
 
     public function bulkLabels(Request $request)
@@ -399,7 +401,8 @@ class OrderController extends Controller
         $layout = $request->query('layout', 'thermal') === 'a4' ? 'a4' : 'thermal';
         $storePhone = (string) Setting::get('phone', '+880 1721-551970');
         $storeAddress = (string) Setting::get('address', 'Dhaka, Bangladesh');
+        $labelDesign = PrintDesignService::getLabelDesign();
 
-        return view('admin.orders.bulk-labels', compact('orders', 'layout', 'storePhone', 'storeAddress'));
+        return view('admin.orders.bulk-labels', compact('orders', 'layout', 'storePhone', 'storeAddress', 'labelDesign'));
     }
 }

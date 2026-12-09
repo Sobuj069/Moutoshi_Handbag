@@ -1,14 +1,36 @@
+@php
+    $lbl = $labelDesign ?? \App\Services\PrintDesignService::getLabelDesign();
+    $fontStack = \App\Services\BarcodeService::fontStack((string) ($lbl['font_family'] ?? 'sans'));
+    $accent = $lbl['accent_color'] ?? '#111111';
+    $codBg = $lbl['cod_bg_color'] ?? '#111111';
+    $codText = $lbl['cod_text_color'] ?? '#ffffff';
+    $borderCss = match ($lbl['border_style'] ?? 'solid') {
+        'none' => 'none',
+        'dashed' => '1.5px dashed '.$accent,
+        'double' => '3px double '.$accent,
+        default => '1.5px solid '.$accent,
+    };
+    $widthIn = (float) ($lbl['width_in'] ?? 4.0);
+    $padPx = (int) ($lbl['padding_px'] ?? 10);
+    $gapPx = (int) ($lbl['gap_px'] ?? 7);
+    $bodySize = (int) ($lbl['body_size'] ?? 11);
+    $headerSize = (int) ($lbl['header_size'] ?? 14);
+    $customerSize = (float) ($lbl['customer_size'] ?? 13.5);
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <title>Bulk Packing Labels ({{ $orders->count() }}) - Moutoshi Handbag</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jost:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
         body {
             margin: 0;
             padding: 0;
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-family: {!! $fontStack !!};
             background: #e5e7eb;
             color: #111;
             -webkit-print-color-adjust: exact;
@@ -27,6 +49,7 @@
             justify-content: space-between;
             gap: 12px;
             border-bottom: 2px solid #c9a66b;
+            font-family: 'Inter', Arial, sans-serif;
         }
         .toolbar-title {
             font-size: 13px;
@@ -74,16 +97,16 @@
             gap: 18px;
         }
 
-        /* 4x6 Thermal Sticker Layout - compact fit with no blank middle void */
+        /* Thermal Sticker Layout driven by Admin Settings Courier Label Studio */
         body.layout-thermal .label-card {
-            width: 4in;
+            width: {{ $widthIn }}in;
             height: auto;
             background: #fff;
-            border: 1.5px solid #111;
-            padding: 10px 12px;
+            border: {{ $borderCss }};
+            padding: {{ $padPx }}px {{ $padPx + 2 }}px;
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: {{ $gapPx }}px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
         }
 
@@ -100,11 +123,11 @@
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
         }
         body.layout-a4 .label-card {
-            border: 1.5px solid #111;
-            padding: 9px 11px;
+            border: {{ $borderCss }};
+            padding: {{ $padPx }}px {{ $padPx + 1 }}px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: {{ max(4, $gapPx - 1) }}px;
             background: #fff;
         }
 
@@ -112,7 +135,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1.5px solid #111;
+            border-bottom: 1.5px solid {{ $accent }};
             padding-bottom: 6px;
             margin-bottom: 2px;
         }
@@ -152,14 +175,15 @@
         }
         .lbl-meta {
             text-align: right;
-            font-size: 10px;
+            font-size: {{ max(9, $bodySize - 1) }}px;
             line-height: 1.35;
         }
         .lbl-order-no {
-            font-size: 14px;
+            font-size: {{ $headerSize }}px;
             font-weight: 900;
             font-family: monospace;
             letter-spacing: 0.04em;
+            color: {{ $accent }};
         }
         .zone-row {
             display: flex;
@@ -169,7 +193,7 @@
             font-size: 10px;
         }
         .zone-pill {
-            background: #111;
+            background: {{ $accent }};
             color: #fff;
             padding: 3px 8px;
             font-weight: 800;
@@ -178,14 +202,15 @@
             font-size: 10px;
         }
         .consignment-pill {
-            border: 1px solid #111;
+            border: 1px solid {{ $accent }};
             padding: 2px 7px;
             font-family: monospace;
             font-weight: 800;
             font-size: 10px;
+            color: {{ $accent }};
         }
         .ship-box {
-            border: 1.5px solid #222;
+            border: 1.5px solid {{ $accent }};
             padding: 7px 9px;
         }
         .ship-label {
@@ -197,34 +222,32 @@
             margin-bottom: 2px;
         }
         .ship-name {
-            font-size: 13.5px;
+            font-size: {{ $customerSize }}px;
             font-weight: 900;
             margin-bottom: 1px;
         }
         .ship-phone {
-            font-size: 13.5px;
+            font-size: {{ $customerSize }}px;
             font-weight: 900;
             font-family: monospace;
             margin-bottom: 3px;
         }
         .ship-address {
-            font-size: 11px;
+            font-size: {{ $bodySize }}px;
             line-height: 1.35;
             color: #111;
         }
-        .items-box {
-            margin: 0;
-        }
+        .items-box { margin: 0; }
         .items-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 10.5px;
+            font-size: {{ $bodySize }}px;
         }
         .items-table th {
             text-align: left;
             font-size: 9px;
             text-transform: uppercase;
-            border-bottom: 1px solid #111;
+            border-bottom: 1px solid {{ $accent }};
             padding: 3px 2px;
         }
         .items-table td {
@@ -233,13 +256,13 @@
             vertical-align: top;
         }
         .cod-box {
-            background: #111;
-            color: #fff;
+            background: {{ $codBg }};
+            color: {{ $codText }};
             padding: 8px 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 6px;
+            margin-bottom: 2px;
         }
         .cod-label {
             font-size: 10px;
@@ -248,7 +271,7 @@
             letter-spacing: 0.08em;
         }
         .cod-amount {
-            font-size: 17px;
+            font-size: {{ max(14, $headerSize + 3) }}px;
             font-weight: 900;
             font-family: monospace;
         }
@@ -266,13 +289,11 @@
             body { background: #fff; }
             .toolbar { display: none !important; }
             .sheet-wrap { padding: 0; gap: 0; display: block; }
-            body.layout-thermal {
-                margin: 0;
-            }
+            body.layout-thermal { margin: 0; }
             body.layout-thermal .label-card {
-                width: 4in;
+                width: {{ $widthIn }}in;
                 height: auto;
-                border: 1px solid #000;
+                border: {{ $lbl['border_style'] === 'none' ? 'none' : $borderCss }};
                 box-shadow: none;
                 page-break-after: always;
                 break-after: page;
@@ -296,7 +317,7 @@
             }
         }
         @if($layout === 'thermal')
-            @page { size: 4in 6in; margin: 0.05in; }
+            @page { size: {{ $widthIn }}in 6in; margin: 0.05in; }
         @else
             @page { size: A4 portrait; margin: 7mm; }
         @endif
@@ -310,9 +331,12 @@
             🖨️ Moutoshi Bulk Packing Labels — {{ $orders->count() }} Parcel(s)
         </div>
         <div class="toolbar-actions">
+            <a href="{{ route('admin.settings.index') }}#print-design-section" class="btn">
+                🎨 Edit Label Design
+            </a>
             <a href="{{ route('admin.orders.bulk-labels', ['ids' => $idsQuery, 'layout' => 'thermal']) }}"
                class="btn {{ $layout === 'thermal' ? 'active' : '' }}">
-                4×6 Thermal Sticker
+                {{ $widthIn }}×6 Thermal Sticker
             </a>
             <a href="{{ route('admin.orders.bulk-labels', ['ids' => $idsQuery, 'layout' => 'a4']) }}"
                class="btn {{ $layout === 'a4' ? 'active' : '' }}">
@@ -330,13 +354,13 @@
             @foreach($orders->chunk(4) as $chunk)
                 <div class="a4-page">
                     @foreach($chunk as $order)
-                        @include('admin.orders.partials.packing-label-card', ['order' => $order, 'storePhone' => $storePhone, 'storeAddress' => $storeAddress])
+                        @include('admin.orders.partials.packing-label-card', ['order' => $order, 'storePhone' => $storePhone, 'storeAddress' => $storeAddress, 'labelDesign' => $lbl])
                     @endforeach
                 </div>
             @endforeach
         @else
             @foreach($orders as $order)
-                @include('admin.orders.partials.packing-label-card', ['order' => $order, 'storePhone' => $storePhone, 'storeAddress' => $storeAddress])
+                @include('admin.orders.partials.packing-label-card', ['order' => $order, 'storePhone' => $storePhone, 'storeAddress' => $storeAddress, 'labelDesign' => $lbl])
             @endforeach
         @endif
     </div>

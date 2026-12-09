@@ -51,6 +51,11 @@ class InvoiceImageService
         $regularFont = $this->resolveFont(false);
         $boldFont = $this->resolveFont(true);
         $currency = $this->resolveCurrencyPrefix($regularFont);
+        $design = PrintDesignService::getInvoiceDesign();
+
+        [$accR, $accG, $accB] = PrintDesignService::hexToRgb((string) ($design['accent_color'] ?? '#1c1c1c'));
+        [$bgR, $bgG, $bgB] = PrintDesignService::hexToRgb((string) ($design['surface_bg'] ?? '#ffffff'));
+        [$txtR, $txtG, $txtB] = PrintDesignService::hexToRgb((string) ($design['text_color'] ?? '#222222'));
 
         $width = 1200;
         $outerPad = 40;
@@ -84,7 +89,10 @@ class InvoiceImageService
 
         $storeEmail = trim((string) Setting::get('email', 'support@moutoshihandbag.shop')) ?: 'support@moutoshihandbag.shop';
         $storePhone = trim((string) Setting::get('phone', '01721551970')) ?: '01721551970';
-        $footerText = "Thank you for shopping with Moutoshi Handbag (Handbag Haven)! Please inspect parcel upon delivery. For queries, contact us at {$storeEmail}.";
+        $customFooter = trim((string) ($design['footer_note'] ?? ''));
+        $footerText = $customFooter !== ''
+            ? "{$customFooter} Inquiries: {$storeEmail}"
+            : "Thank you for shopping with Moutoshi Handbag (Handbag Haven)! Please inspect parcel upon delivery. For queries, contact us at {$storeEmail}.";
         $footerLines = $this->wrapText($footerText, $regularFont, 12, $contentWidth - 60);
 
         $infoHeight = max(145, 76 + (count($addressLines) * 24) + 64);
@@ -100,17 +108,17 @@ class InvoiceImageService
         imagealphablending($img, true);
         imagesavealpha($img, true);
 
-        // Palette matching admin/orders/invoice.blade.php
-        $white = imagecolorallocate($img, 255, 255, 255);
-        $bgOuter = imagecolorallocate($img, 255, 255, 255);
+        // Palette driven by saved Invoice Design Theme
+        $white = imagecolorallocate($img, $bgR, $bgG, $bgB);
+        $bgOuter = imagecolorallocate($img, $bgR, $bgG, $bgB);
         $borderLight = imagecolorallocate($img, 232, 232, 232);
         $tableHeadBg = imagecolorallocate($img, 247, 247, 247);
         $tableBorder = imagecolorallocate($img, 221, 221, 221);
         $rowBorder = imagecolorallocate($img, 238, 238, 238);
         $dashColor = imagecolorallocate($img, 204, 204, 204);
-        $darkLine = imagecolorallocate($img, 28, 28, 28);
+        $darkLine = imagecolorallocate($img, $accR, $accG, $accB);
         $black = imagecolorallocate($img, 0, 0, 0);
-        $textDark = imagecolorallocate($img, 34, 34, 34);
+        $textDark = imagecolorallocate($img, $txtR, $txtG, $txtB);
         $textMid = imagecolorallocate($img, 85, 85, 85);
         $textMuted = imagecolorallocate($img, 119, 119, 119);
         $textLabel = imagecolorallocate($img, 136, 136, 136);
@@ -125,7 +133,7 @@ class InvoiceImageService
         // 1. HEADER: Logo + Tagline (Left) | INVOICE + Order # + Date (Right)
         $logoDrawnHeight = 0;
         $logoPath = public_path('assets/images/logo.png');
-        if (is_file($logoPath)) {
+        if (! empty($design['show_logo']) && is_file($logoPath)) {
             $logoSrc = @imagecreatefrompng($logoPath);
             if ($logoSrc !== false) {
                 $srcW = imagesx($logoSrc);
@@ -138,24 +146,28 @@ class InvoiceImageService
             }
         }
 
+        $brandStoreName = strtoupper((string) ($design['store_name'] ?? 'MOUTOSHI HANDBAG'));
         if ($logoDrawnHeight === 0) {
-            $this->drawText($img, 22, $left, $y + 36, $black, $boldFont, 'MOUTOSHI HANDBAG');
+            $this->drawText($img, 22, $left, $y + 36, $darkLine, $boldFont, $brandStoreName);
             $logoDrawnHeight = 48;
         }
 
-        $this->drawSpacedText(
-            $img,
-            10.5,
-            $left,
-            $y + $logoDrawnHeight + 24,
-            $textMuted,
-            $regularFont,
-            'BANGLADESH • MOUTOSHI HANDBAG • HANDBAG HAVEN',
-            1.1
-        );
+        if (! empty($design['show_tagline']) && trim((string) ($design['tagline'] ?? '')) !== '') {
+            $this->drawSpacedText(
+                $img,
+                10.5,
+                $left,
+                $y + $logoDrawnHeight + 24,
+                $textMuted,
+                $regularFont,
+                (string) $design['tagline'],
+                1.1
+            );
+        }
 
         $orderDate = $order->created_at ? $order->created_at->format('d M, Y') : now()->format('d M, Y');
-        $this->drawTextRight($img, 23, $right, $y + 28, $black, $boldFont, 'INVOICE');
+        $invoiceHeading = strtoupper((string) ($design['title_text'] ?? 'INVOICE'));
+        $this->drawTextRight($img, 23, $right, $y + 28, $darkLine, $boldFont, $invoiceHeading);
         $this->drawTextRight($img, 14.5, $right, $y + 62, $textMid, $regularFont, 'Order #'.$order->order_number);
         $this->drawTextRight($img, 12.5, $right, $y + 88, $textMuted, $regularFont, 'Date: '.$orderDate);
 
@@ -189,20 +201,24 @@ class InvoiceImageService
 
         // Right column: STORE INFORMATION
         $ry = $infoStartY;
-        $this->drawTextRight($img, 11.5, $right, $ry, $textLabel, $boldFont, 'STORE INFORMATION:');
-        $ry += 30;
-        $this->drawTextRight($img, 15, $right, $ry, $black, $boldFont, 'Moutoshi Handbag BD');
-        $ry += 26;
-        $this->drawTextRight($img, 14, $right, $ry, $textDark, $regularFont, 'Dhaka, Bangladesh');
-        $ry += 25;
-        $this->drawTextRight($img, 14, $right, $ry, $textDark, $regularFont, 'Hotline: '.$storePhone);
-        $ry += 25;
+        if (! empty($design['show_store_info'])) {
+            $this->drawTextRight($img, 11.5, $right, $ry, $textLabel, $boldFont, 'STORE INFORMATION:');
+            $ry += 30;
+            $this->drawTextRight($img, 15, $right, $ry, $black, $boldFont, (string) ($design['store_name'] ?? 'Moutoshi Handbag BD'));
+            $ry += 26;
+            $this->drawTextRight($img, 14, $right, $ry, $textDark, $regularFont, 'Dhaka, Bangladesh');
+            $ry += 25;
+            $this->drawTextRight($img, 14, $right, $ry, $textDark, $regularFont, 'Hotline: '.$storePhone);
+            $ry += 25;
+        }
 
-        $paymentValue = strtoupper(str_replace('_', ' ', (string) ($order->payment_method ?: 'CASH ON DELIVERY')));
-        $paymentPrefix = 'Payment: ';
-        $payValW = $this->measureTextWidth($boldFont, 14, $paymentValue);
-        $this->drawTextRight($img, 14, $right, $ry, $black, $boldFont, $paymentValue);
-        $this->drawTextRight($img, 14, $right - $payValW - 4, $ry, $textDark, $regularFont, $paymentPrefix);
+        if (! empty($design['show_payment'])) {
+            $paymentValue = strtoupper(str_replace('_', ' ', (string) ($order->payment_method ?: 'CASH ON DELIVERY')));
+            $paymentPrefix = 'Payment: ';
+            $payValW = $this->measureTextWidth($boldFont, 14, $paymentValue);
+            $this->drawTextRight($img, 14, $right, $ry, $black, $boldFont, $paymentValue);
+            $this->drawTextRight($img, 14, $right - $payValW - 4, $ry, $textDark, $regularFont, $paymentPrefix);
+        }
 
         $y = max($y, $ry) + 48;
 
@@ -296,14 +312,16 @@ class InvoiceImageService
         );
 
         // 5. FOOTER (Dashed line + Centered thank-you note)
-        $y += 66;
-        $this->drawDashedLine($img, $left, $y, $right, $y, $dashColor, 6, 4);
-        $y += 30;
+        if (! empty($design['show_footer'])) {
+            $y += 66;
+            $this->drawDashedLine($img, $left, $y, $right, $y, $dashColor, 6, 4);
+            $y += 30;
 
-        $centerX = (int) round($width / 2);
-        foreach ($footerLines as $line) {
-            $this->drawTextCenter($img, 12, $centerX, $y, $textMuted, $regularFont, $line);
-            $y += 22;
+            $centerX = (int) round($width / 2);
+            foreach ($footerLines as $line) {
+                $this->drawTextCenter($img, 12, $centerX, $y, $textMuted, $regularFont, $line);
+                $y += 22;
+            }
         }
 
         ob_start();

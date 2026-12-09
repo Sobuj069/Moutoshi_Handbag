@@ -229,6 +229,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/test-sms', [AdminSettingController::class, 'testSms'])->name('settings.test-sms');
     Route::post('/settings/test-whatsapp', [AdminSettingController::class, 'testWhatsApp'])->name('settings.test-whatsapp');
     Route::post('/settings/test-meta-capi', [AdminSettingController::class, 'testMetaCapi'])->name('settings.test-meta-capi');
+    Route::post('/settings/print-design', [AdminSettingController::class, 'savePrintDesign'])->name('settings.print-design');
 });
 
 /*

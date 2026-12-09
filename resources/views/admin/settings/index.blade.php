@@ -974,6 +974,8 @@
             </div>
 
             <div class="pt-6 border-t border-neutral-200">
+                <input type="hidden" name="invoice_design_json" id="hidden_invoice_design_json" value="{{ json_encode($invoiceDesign) }}">
+                <input type="hidden" name="courier_label_design_json" id="hidden_courier_label_design_json" value="{{ json_encode($labelDesign) }}">
                 <button type="submit" class="px-8 py-3.5 bg-[#1c1c1c] text-white text-xs font-bold uppercase tracking-wider hover:bg-black transition rounded-xs shadow-sm">
                     Save Store Settings
                 </button>
@@ -981,8 +983,566 @@
         </form>
     </div>
 
-    <!-- Script for Pathao Live Test Connection -->
+    <!-- 12. Invoice Theme & Courier Print Label A-to-Z Visual Designer Studio -->
+    <div id="print-design-section"
+         x-data="printDesignStudio()"
+         class="mt-8 max-w-6xl bg-white border border-neutral-200 rounded-lg shadow-2xs overflow-hidden">
+        <div class="px-6 py-4 bg-neutral-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+                    <span>🎨</span>
+                    <span>12. INVOICE THEME &amp; COURIER PRINT LABEL DESIGN STUDIO (A to Z)</span>
+                </h3>
+                <p class="text-[11px] text-neutral-300 mt-0.5">
+                    ইনভয়েস (Print &amp; WhatsApp PNG) এবং কুরিয়ার স্টিকার লেবেল (4×6 Thermal ও A4) — দুটোরই ডিজাইন, কালার, ফন্ট, সাইজ ও টেক্সট নিজের মতো সাজিয়ে সেভ করুন।
+                </p>
+            </div>
+            <div class="inline-flex rounded-md bg-neutral-800 p-1 text-xs shrink-0">
+                <button type="button" @click="activeTab = 'invoice'"
+                        :class="activeTab === 'invoice' ? 'bg-white text-neutral-900 font-bold' : 'text-neutral-300 hover:text-white'"
+                        class="px-3.5 py-1.5 rounded-xs transition cursor-pointer">
+                    🧾 Invoice Theme
+                </button>
+                <button type="button" @click="activeTab = 'label'"
+                        :class="activeTab === 'label' ? 'bg-white text-neutral-900 font-bold' : 'text-neutral-300 hover:text-white'"
+                        class="px-3.5 py-1.5 rounded-xs transition cursor-pointer">
+                    🏷️ Courier Label Design
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB A: INVOICE DESIGN THEME STUDIO -->
+        <div x-show="activeTab === 'invoice'" class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- Left: Live Visual Invoice Preview -->
+            <div class="lg:col-span-5 bg-neutral-100 p-5 border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col justify-between gap-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Live Invoice Preview (Print + PNG)</span>
+                    <span class="px-2 py-0.5 bg-white border border-neutral-300 rounded-xs text-[10px] font-mono text-neutral-700" x-text="invoice.font_family.toUpperCase() + ' • ' + invoice.body_size + 'px'"></span>
+                </div>
+
+                <div class="shadow-lg mx-auto w-full transition-all"
+                     :style="{
+                         background: invoice.surface_bg,
+                         color: invoice.text_color,
+                         fontFamily: fontMap[invoice.font_family] || fontMap.sans,
+                         fontSize: Math.max(9, invoice.body_size - 2) + 'px',
+                         padding: Math.max(12, Math.round(invoice.padding_px * 0.6)) + 'px',
+                         border: invoice.border_style === 'none' ? '1px dotted #d4d4d8' : (invoice.border_style === 'dashed' ? '1px dashed #9ca3af' : '1px solid #e5e7eb')
+                     }">
+                    <!-- Header -->
+                    <div class="flex items-start justify-between gap-3 pb-3 mb-3"
+                         :style="{ borderBottom: '2px solid ' + invoice.accent_color }">
+                        <div class="min-w-0">
+                            <template x-if="invoice.show_logo">
+                                <img src="{{ asset('assets/images/logo.png') }}" alt="Logo"
+                                     :style="{ height: Math.max(22, Math.round(invoice.logo_height * 0.72)) + 'px' }"
+                                     class="w-auto object-contain">
+                            </template>
+                            <template x-if="!invoice.show_logo">
+                                <div class="font-extrabold text-sm" :style="{ color: invoice.accent_color }" x-text="invoice.store_name"></div>
+                            </template>
+                            <div x-show="invoice.show_tagline" class="text-[8px] tracking-widest text-neutral-500 mt-1 truncate" x-text="invoice.tagline"></div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <div class="font-extrabold uppercase tracking-wider"
+                                 :style="{ fontSize: Math.max(11, Math.round(invoice.title_size * 0.8)) + 'px', color: invoice.accent_color }"
+                                 x-text="invoice.title_text || 'INVOICE'"></div>
+                            <div class="text-[9px] text-neutral-500 mb-1">Date: 09 Dec, 2026</div>
+                            <div x-show="invoice.show_barcode" class="inline-block bg-white border border-neutral-200 px-1.5 py-0.5 text-center">
+                                <div class="h-4 w-20 bg-[repeating-linear-gradient(90deg,#111_0_2px,#fff_2px_4px,#111_4px_5px,#fff_5px_8px)] mx-auto"></div>
+                                <div class="font-mono text-[8px] font-bold tracking-wider">MH-F16281</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Customer / Store Info -->
+                    <div class="grid grid-cols-2 gap-2 text-[9.5px] mb-3">
+                        <div>
+                            <div class="text-[8px] font-bold uppercase text-neutral-400">Ship To:</div>
+                            <div class="font-bold">Farhana Kabir</div>
+                            <div class="text-neutral-600">Banani, Dhaka • 01712345678</div>
+                            <div x-show="invoice.show_notes" class="text-[8.5px] text-amber-800 mt-0.5">Note: Deliver after 4 PM</div>
+                        </div>
+                        <div class="text-right">
+                            <div x-show="invoice.show_store_info">
+                                <div class="text-[8px] font-bold uppercase text-neutral-400">Store:</div>
+                                <div class="font-bold" x-text="invoice.store_name"></div>
+                                <div class="text-neutral-600">Dhaka, Bangladesh</div>
+                            </div>
+                            <div x-show="invoice.show_payment" class="font-semibold mt-0.5">Payment: COD</div>
+                        </div>
+                    </div>
+
+                    <!-- Sample Items Table -->
+                    <table class="w-full text-left border-collapse text-[9.5px] mb-2">
+                        <thead>
+                            <tr class="bg-neutral-100/80 text-[8px] uppercase"
+                                :style="{ borderBottom: '1.5px solid ' + invoice.accent_color, color: invoice.accent_color }">
+                                <th class="py-1 px-1.5">Item</th>
+                                <th class="py-1 px-1.5 text-center">Qty</th>
+                                <th class="py-1 px-1.5 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b border-neutral-200">
+                                <td class="py-1.5 px-1.5 font-semibold">Botanical Canvas Tote (Black)</td>
+                                <td class="py-1.5 px-1.5 text-center">1</td>
+                                <td class="py-1.5 px-1.5 text-right font-bold">৳ 850</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="text-right text-[10px] space-y-0.5">
+                        <div class="text-neutral-600">Delivery: ৳ 80</div>
+                        <div class="font-extrabold pt-1 inline-block px-1"
+                             :style="{ borderTop: '1.5px solid ' + invoice.accent_color, color: invoice.accent_color }">
+                            Total: ৳ 930
+                        </div>
+                    </div>
+
+                    <div x-show="invoice.show_footer" class="mt-3 pt-2 border-t border-dashed border-neutral-300 text-center text-[8.5px] text-neutral-500" x-text="invoice.footer_note"></div>
+                </div>
+
+                <!-- Invoice Theme Presets -->
+                <div class="space-y-1.5">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Theme Presets (১ ক্লিকে থিম)</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+                        <button type="button" @click="applyInvoicePreset('classic')" class="px-2 py-1.5 bg-white border border-neutral-300 hover:border-black rounded-xs font-semibold cursor-pointer">Classic Black</button>
+                        <button type="button" @click="applyInvoicePreset('luxury')" class="px-2 py-1.5 bg-[#faf8f5] border border-[#c9a66b] text-[#7c5c28] rounded-xs font-semibold cursor-pointer">Champagne Gold</button>
+                        <button type="button" @click="applyInvoicePreset('emerald')" class="px-2 py-1.5 bg-emerald-50 border border-emerald-400 text-emerald-900 rounded-xs font-semibold cursor-pointer">Boutique Green</button>
+                        <button type="button" @click="applyInvoicePreset('navy')" class="px-2 py-1.5 bg-slate-50 border border-slate-400 text-slate-900 rounded-xs font-semibold cursor-pointer">Royal Navy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Invoice Controls -->
+            <div class="lg:col-span-7 p-6 space-y-4 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Heading Text</label>
+                        <input type="text" x-model="invoice.title_text" maxlength="40" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Store Display Name</label>
+                        <input type="text" x-model="invoice.store_name" maxlength="80" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Font Family</label>
+                        <select x-model="invoice.font_family" class="w-full px-3 py-2 border border-neutral-300 rounded-md bg-white">
+                            <option value="sans">Clean Sans (Inter)</option>
+                            <option value="serif">Luxury Editorial (Serif)</option>
+                            <option value="modern">Jost Brand Geometric</option>
+                            <option value="mono">Monospace Receipt</option>
+                            <option value="condensed">Compact Condensed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Tagline Under Logo</label>
+                        <input type="text" x-model="invoice.tagline" maxlength="120" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Footer / Policy Note</label>
+                        <input type="text" x-model="invoice.footer_note" maxlength="260" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                </div>
+
+                <!-- Colors & Border -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-md">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Accent Color</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="invoice.accent_color" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="invoice.accent_color"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Paper / BG</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="invoice.surface_bg" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="invoice.surface_bg"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Text Color</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="invoice.text_color" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="invoice.text_color"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Border</label>
+                        <select x-model="invoice.border_style" class="w-full px-2 py-1.5 border border-neutral-300 rounded-xs bg-white">
+                            <option value="solid">Solid</option>
+                            <option value="dashed">Dashed</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Sizes Sliders -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-md">
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Logo Size</span><span class="font-mono" x-text="invoice.logo_height + 'px'"></span></label>
+                        <input type="range" min="24" max="80" step="2" x-model.number="invoice.logo_height" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Title Size</span><span class="font-mono" x-text="invoice.title_size + 'px'"></span></label>
+                        <input type="range" min="12" max="30" step="1" x-model.number="invoice.title_size" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Body Font</span><span class="font-mono" x-text="invoice.body_size + 'px'"></span></label>
+                        <input type="range" min="10" max="18" step="1" x-model.number="invoice.body_size" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Padding</span><span class="font-mono" x-text="invoice.padding_px + 'px'"></span></label>
+                        <input type="range" min="12" max="50" step="2" x-model.number="invoice.padding_px" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Barcode H</span><span class="font-mono" x-text="invoice.barcode_height + 'px'"></span></label>
+                        <input type="range" min="20" max="60" step="2" x-model.number="invoice.barcode_height" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Barcode W</span><span class="font-mono" x-text="invoice.barcode_width + 'x'"></span></label>
+                        <input type="range" min="0.9" max="2.2" step="0.05" x-model.number="invoice.barcode_width" class="w-full accent-neutral-900">
+                    </div>
+                </div>
+
+                <!-- Visibility Toggles -->
+                <div class="flex flex-wrap gap-x-5 gap-y-2 p-3 border border-neutral-200 rounded-md font-semibold text-[11px]">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_logo"> Show Logo</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_tagline"> Show Tagline</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_barcode"> Invoice Barcode</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_store_info"> Store Info</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_payment"> Payment Method</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_notes"> Order Notes</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="invoice.show_footer"> Footer Note</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB B: COURIER PRINT LABEL DESIGN STUDIO -->
+        <div x-show="activeTab === 'label'" x-cloak class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- Left: Live Visual Courier Label Preview -->
+            <div class="lg:col-span-5 bg-neutral-100 p-5 border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col justify-between gap-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Live Courier Packing Label</span>
+                    <span class="px-2 py-0.5 bg-white border border-neutral-300 rounded-xs text-[10px] font-mono text-neutral-700" x-text="label.width_in + 'in • ' + label.font_family.toUpperCase()"></span>
+                </div>
+
+                <div class="bg-white mx-auto w-full max-w-[330px] shadow-lg transition-all flex flex-col"
+                     :style="{
+                         padding: label.padding_px + 'px',
+                         gap: label.gap_px + 'px',
+                         fontFamily: fontMap[label.font_family] || fontMap.sans,
+                         border: label.border_style === 'none' ? '1px dotted #d4d4d8' : (label.border_style === 'double' ? '3px double ' + label.accent_color : (label.border_style === 'dashed' ? '1.5px dashed ' + label.accent_color : '1.5px solid ' + label.accent_color))
+                     }">
+                    <div class="flex items-center justify-between pb-1.5"
+                         :style="{ borderBottom: '1.5px solid ' + label.accent_color }">
+                        <div>
+                            <template x-if="label.show_logo">
+                                <img src="{{ asset('assets/images/logo.png') }}" alt="Logo" class="h-6 w-auto object-contain">
+                            </template>
+                            <template x-if="!label.show_logo">
+                                <div class="font-extrabold text-[11px]">MOUTOSHI HANDBAG</div>
+                            </template>
+                            <div class="text-[8px] font-bold text-neutral-700 mt-0.5" x-text="(label.hotline_prefix || '') + ' 01721551970'"></div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-mono font-black" :style="{ fontSize: label.header_size + 'px', color: label.accent_color }">#MH-F16281</div>
+                            <div class="text-[8px] text-neutral-500">09 Dec 2026</div>
+                        </div>
+                    </div>
+
+                    <div x-show="label.show_zone_pill || label.show_consignment" class="flex items-center justify-between text-[9px]">
+                        <span x-show="label.show_zone_pill" class="px-1.5 py-0.5 text-white font-extrabold uppercase"
+                              :style="{ background: label.accent_color }">INSIDE DHAKA</span>
+                        <span x-show="label.show_consignment" class="px-1.5 py-0.5 font-mono font-bold"
+                              :style="{ border: '1px solid ' + label.accent_color, color: label.accent_color }">PATHAO: DH0512</span>
+                    </div>
+
+                    <div class="p-2" :style="{ border: '1.5px solid ' + label.accent_color }">
+                        <div class="text-[8px] font-extrabold uppercase text-neutral-500" x-text="label.ship_to_label"></div>
+                        <div class="font-black" :style="{ fontSize: Math.max(10, label.customer_size - 1) + 'px' }">Johirul Islam Sobuj</div>
+                        <div class="font-mono font-bold" :style="{ fontSize: Math.max(10, label.customer_size - 1) + 'px' }">📞 01721551970</div>
+                        <div class="text-neutral-700" :style="{ fontSize: Math.max(8.5, label.body_size - 1) + 'px' }">Savar, Baipal, Dhaka</div>
+                    </div>
+
+                    <div x-show="label.show_items" :style="{ fontSize: Math.max(8.5, label.body_size - 1) + 'px' }">
+                        <div class="flex justify-between font-bold pb-0.5 mb-0.5" :style="{ borderBottom: '1px solid ' + label.accent_color }">
+                            <span>Item</span><span>Qty / Price</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Botanical Canvas Tote (Black)</span><span class="font-bold">1 × ৳750</span>
+                        </div>
+                    </div>
+
+                    <div x-show="label.show_cod_box" class="px-2.5 py-1.5 flex items-center justify-between"
+                         :style="{ background: label.cod_bg_color, color: label.cod_text_color }">
+                        <div class="text-[8.5px] font-bold uppercase" x-text="label.cod_label"></div>
+                        <div class="font-mono font-black text-sm">৳ 830</div>
+                    </div>
+
+                    <div x-show="label.show_barcode" class="border border-dashed border-neutral-400 p-1 text-center">
+                        <div class="text-[7px] font-bold uppercase text-neutral-500 flex justify-between px-1">
+                            <span>INVOICE BARCODE</span><span>SCAN FOR ID ONLY</span>
+                        </div>
+                        <div class="h-5 w-28 bg-[repeating-linear-gradient(90deg,#111_0_2px,#fff_2px_4px,#111_4px_5px,#fff_5px_8px)] mx-auto my-0.5"></div>
+                        <div class="font-mono text-[9px] font-black tracking-widest">MH-F16281</div>
+                    </div>
+
+                    <div x-show="label.show_footer" class="pt-1 border-t border-dashed border-neutral-300 flex justify-between text-[8px] text-neutral-500">
+                        <span>From: Moutoshi Handbag</span>
+                        <span x-text="label.footer_note"></span>
+                    </div>
+                </div>
+
+                <!-- Label Presets -->
+                <div class="space-y-1.5">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Courier Label Presets</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+                        <button type="button" @click="applyLabelPreset('classic')" class="px-2 py-1.5 bg-white border border-neutral-400 rounded-xs font-semibold cursor-pointer">Thermal Black</button>
+                        <button type="button" @click="applyLabelPreset('pathao')" class="px-2 py-1.5 bg-red-50 border border-red-400 text-red-900 rounded-xs font-semibold cursor-pointer">Pathao Red</button>
+                        <button type="button" @click="applyLabelPreset('emerald')" class="px-2 py-1.5 bg-emerald-50 border border-emerald-400 text-emerald-900 rounded-xs font-semibold cursor-pointer">Emerald COD</button>
+                        <button type="button" @click="applyLabelPreset('gold')" class="px-2 py-1.5 bg-[#faf8f5] border border-[#c9a66b] text-[#7c5c28] rounded-xs font-semibold cursor-pointer">Gold Luxury</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Label Controls -->
+            <div class="lg:col-span-7 p-6 space-y-4 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Ship To Title</label>
+                        <input type="text" x-model="label.ship_to_label" maxlength="40" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">COD Box Title</label>
+                        <input type="text" x-model="label.cod_label" maxlength="40" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Font Select</label>
+                        <select x-model="label.font_family" class="w-full px-3 py-2 border border-neutral-300 rounded-md bg-white">
+                            <option value="sans">Clean Sans (Thermal Crisp)</option>
+                            <option value="mono">Monospace</option>
+                            <option value="modern">Jost Brand Style</option>
+                            <option value="serif">Classic Serif</option>
+                            <option value="condensed">Bold Condensed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Hotline Prefix</label>
+                        <input type="text" x-model="label.hotline_prefix" maxlength="30" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-neutral-700 mb-1">Footer Note</label>
+                        <input type="text" x-model="label.footer_note" maxlength="80" class="w-full px-3 py-2 border border-neutral-300 rounded-md">
+                    </div>
+                </div>
+
+                <!-- Colors & Border -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-md">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Border / Zone Color</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="label.accent_color" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="label.accent_color"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">COD Box BG</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="label.cod_bg_color" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="label.cod_bg_color"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">COD Text</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" x-model="label.cod_text_color" class="w-9 h-8 p-0.5 border border-neutral-300 rounded-xs cursor-pointer">
+                            <span class="font-mono text-[11px]" x-text="label.cod_text_color"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-700 mb-1">Outer Border</label>
+                        <select x-model="label.border_style" class="w-full px-2 py-1.5 border border-neutral-300 rounded-xs bg-white">
+                            <option value="solid">Solid</option>
+                            <option value="dashed">Dashed</option>
+                            <option value="double">Double Frame</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Structure, Sizes & Barcode Sliders -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-md">
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Label Width</span><span class="font-mono" x-text="label.width_in + 'in'"></span></label>
+                        <input type="range" min="2.8" max="5.0" step="0.1" x-model.number="label.width_in" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Padding</span><span class="font-mono" x-text="label.padding_px + 'px'"></span></label>
+                        <input type="range" min="4" max="20" step="1" x-model.number="label.padding_px" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Spacing</span><span class="font-mono" x-text="label.gap_px + 'px'"></span></label>
+                        <input type="range" min="3" max="15" step="1" x-model.number="label.gap_px" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Order ID px</span><span class="font-mono" x-text="label.header_size + 'px'"></span></label>
+                        <input type="range" min="11" max="20" step="1" x-model.number="label.header_size" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Customer px</span><span class="font-mono" x-text="label.customer_size + 'px'"></span></label>
+                        <input type="range" min="10" max="19" step="0.5" x-model.number="label.customer_size" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Item Text</span><span class="font-mono" x-text="label.body_size + 'px'"></span></label>
+                        <input type="range" min="8" max="15" step="1" x-model.number="label.body_size" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Barcode H</span><span class="font-mono" x-text="label.barcode_height + 'px'"></span></label>
+                        <input type="range" min="20" max="58" step="2" x-model.number="label.barcode_height" class="w-full accent-neutral-900">
+                    </div>
+                    <div>
+                        <label class="flex justify-between text-[11px] font-semibold mb-1"><span>Barcode W</span><span class="font-mono" x-text="label.barcode_width + 'x'"></span></label>
+                        <input type="range" min="0.9" max="2.2" step="0.05" x-model.number="label.barcode_width" class="w-full accent-neutral-900">
+                    </div>
+                </div>
+
+                <!-- Visibility Checkboxes -->
+                <div class="flex flex-wrap gap-x-5 gap-y-2 p-3 border border-neutral-200 rounded-md font-semibold text-[11px]">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_logo"> Logo</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_zone_pill"> Zone Badge</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_consignment"> Consignment / COD</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_items"> Items Table</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_cod_box"> COD Collect Box</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_barcode"> Invoice Barcode</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_notes"> Notes</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" x-model="label.show_footer"> Footer</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Studio Save Bar -->
+        <div class="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-3">
+                <button type="button" @click="resetDefaults()" class="px-3.5 py-2 border border-neutral-300 bg-white hover:border-black rounded-md font-semibold text-neutral-700 cursor-pointer">
+                    Reset Defaults
+                </button>
+                <a href="{{ route('admin.orders.index') }}" class="text-neutral-600 hover:text-black underline font-medium">
+                    Go to Web Orders to Print ↗
+                </a>
+                <span x-show="designStatus" x-cloak class="font-semibold"
+                      :class="designError ? 'text-red-600' : 'text-emerald-700'"
+                      x-text="designStatus"></span>
+            </div>
+
+            <button type="button" @click="saveDesigns()" :disabled="savingDesign"
+                    class="px-6 py-2.5 bg-neutral-900 hover:bg-black text-white font-bold uppercase tracking-wider rounded-md transition cursor-pointer">
+                <span x-text="savingDesign ? 'Saving Designs...' : '💾 Save Invoice & Label Designs'"></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Script for Print Design Studio & Settings Live Tests -->
     <script>
+        function printDesignStudio() {
+            return {
+                activeTab: 'invoice',
+                savingDesign: false,
+                designStatus: '',
+                designError: false,
+                invoice: @json($invoiceDesign),
+                label: @json($labelDesign),
+                fontMap: {
+                    sans: "'Inter', 'Helvetica Neue', Arial, sans-serif",
+                    serif: "'Georgia', 'Times New Roman', serif",
+                    modern: "'Jost', 'Futura', sans-serif",
+                    mono: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                    condensed: "'Arial Narrow', 'Helvetica Neue', sans-serif"
+                },
+                init() {
+                    this.$watch('invoice', (val) => {
+                        const el = document.getElementById('hidden_invoice_design_json');
+                        if (el) el.value = JSON.stringify(val);
+                    });
+                    this.$watch('label', (val) => {
+                        const el = document.getElementById('hidden_courier_label_design_json');
+                        if (el) el.value = JSON.stringify(val);
+                    });
+                },
+                applyInvoicePreset(name) {
+                    if (name === 'classic') {
+                        Object.assign(this.invoice, { theme: 'classic', accent_color: '#1c1c1c', surface_bg: '#ffffff', text_color: '#222222', font_family: 'sans', border_style: 'solid' });
+                    } else if (name === 'luxury') {
+                        Object.assign(this.invoice, { theme: 'luxury', accent_color: '#8f6c2e', surface_bg: '#faf8f5', text_color: '#292524', font_family: 'serif', border_style: 'solid' });
+                    } else if (name === 'emerald') {
+                        Object.assign(this.invoice, { theme: 'emerald', accent_color: '#065f46', surface_bg: '#ffffff', text_color: '#111827', font_family: 'modern', border_style: 'solid' });
+                    } else if (name === 'navy') {
+                        Object.assign(this.invoice, { theme: 'navy', accent_color: '#1e3a8a', surface_bg: '#ffffff', text_color: '#0f172a', font_family: 'sans', border_style: 'solid' });
+                    }
+                },
+                applyLabelPreset(name) {
+                    if (name === 'classic') {
+                        Object.assign(this.label, { theme: 'classic', accent_color: '#111111', cod_bg_color: '#111111', cod_text_color: '#ffffff', border_style: 'solid', font_family: 'sans' });
+                    } else if (name === 'pathao') {
+                        Object.assign(this.label, { theme: 'pathao', accent_color: '#991b1b', cod_bg_color: '#991b1b', cod_text_color: '#ffffff', border_style: 'solid', font_family: 'sans' });
+                    } else if (name === 'emerald') {
+                        Object.assign(this.label, { theme: 'emerald', accent_color: '#065f46', cod_bg_color: '#065f46', cod_text_color: '#ffffff', border_style: 'dashed', font_family: 'modern' });
+                    } else if (name === 'gold') {
+                        Object.assign(this.label, { theme: 'gold', accent_color: '#7c5c28', cod_bg_color: '#1c1c1c', cod_text_color: '#e5c488', border_style: 'double', font_family: 'serif' });
+                    }
+                },
+                resetDefaults() {
+                    this.invoice = @json(\App\Services\PrintDesignService::defaultInvoiceDesign());
+                    this.label = @json(\App\Services\PrintDesignService::defaultLabelDesign());
+                    this.designError = false;
+                    this.designStatus = 'Reset to defaults — click Save to apply.';
+                },
+                saveDesigns() {
+                    this.savingDesign = true;
+                    this.designStatus = '';
+                    this.designError = false;
+
+                    fetch('{{ route("admin.settings.print-design") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({
+                            invoice_design: this.invoice,
+                            label_design: this.label
+                        })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        this.savingDesign = false;
+                        if (data.success) {
+                            this.invoice = data.invoice_design;
+                            this.label = data.label_design;
+                            this.designStatus = '✓ ' + data.message;
+                        } else {
+                            this.designError = true;
+                            this.designStatus = data.message || 'Could not save designs.';
+                        }
+                    })
+                    .catch(err => {
+                        this.savingDesign = false;
+                        this.designError = true;
+                        this.designStatus = 'Error: ' + err.message;
+                    });
+                }
+            };
+        }
+
         function toggleFieldVisibility(id) {
             const el = document.getElementById(id);
             if (!el) return;

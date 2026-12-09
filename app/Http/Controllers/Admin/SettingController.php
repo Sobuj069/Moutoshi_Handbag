@@ -10,6 +10,7 @@ use App\Services\FacebookPageSyncService;
 use App\Services\FraudCheckerService;
 use App\Services\MetaConversionsService;
 use App\Services\PathaoService;
+use App\Services\PrintDesignService;
 use App\Services\ProductAiImportService;
 use App\Services\SmsNotificationService;
 use App\Services\WhatsAppNotificationService;
@@ -21,8 +22,10 @@ class SettingController extends Controller
     {
         $settings = Setting::pluck('value', 'key')->toArray();
         $fbSyncLogs = FacebookSyncLog::with('product')->latest()->take(10)->get();
+        $invoiceDesign = PrintDesignService::getInvoiceDesign();
+        $labelDesign = PrintDesignService::getLabelDesign();
 
-        return view('admin.settings.index', compact('settings', 'fbSyncLogs'));
+        return view('admin.settings.index', compact('settings', 'fbSyncLogs', 'invoiceDesign', 'labelDesign'));
     }
 
     public function update(Request $request)
@@ -125,6 +128,20 @@ class SettingController extends Controller
 
         if ($request->has('fraud_settings_present')) {
             Setting::set('pathao_fraud_check_enabled', $request->boolean('pathao_fraud_check_enabled') ? '1' : '0');
+        }
+
+        if ($request->filled('invoice_design_json')) {
+            $decodedInv = json_decode((string) $request->input('invoice_design_json'), true);
+            if (is_array($decodedInv)) {
+                PrintDesignService::saveInvoiceDesign($decodedInv);
+            }
+        }
+
+        if ($request->filled('courier_label_design_json')) {
+            $decodedLbl = json_decode((string) $request->input('courier_label_design_json'), true);
+            if (is_array($decodedLbl)) {
+                PrintDesignService::saveLabelDesign($decodedLbl);
+            }
         }
 
         if ($request->hasFile('logo_file')) {
@@ -376,6 +393,27 @@ class SettingController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    public function savePrintDesign(Request $request)
+    {
+        $invoiceInput = $request->input('invoice_design');
+        $labelInput = $request->input('label_design');
+
+        $savedInvoice = is_array($invoiceInput)
+            ? PrintDesignService::saveInvoiceDesign($invoiceInput)
+            : PrintDesignService::getInvoiceDesign();
+
+        $savedLabel = is_array($labelInput)
+            ? PrintDesignService::saveLabelDesign($labelInput)
+            : PrintDesignService::getLabelDesign();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invoice & Courier Label design themes saved successfully!',
+            'invoice_design' => $savedInvoice,
+            'label_design' => $savedLabel,
+        ]);
     }
 
     public function syncStorage(Request $request)

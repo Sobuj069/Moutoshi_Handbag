@@ -79,16 +79,22 @@
             border-radius: 4px;
             padding: 4px 10px;
         }
-        .copies-form input[type="number"] {
-            width: 52px;
+        .copies-form input[type="number"],
+        .copies-form input[type="text"] {
             padding: 3px 6px;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 700;
             border: 1px solid #555;
             border-radius: 3px;
             background: #18181b;
             color: #fff;
+        }
+        .copies-form input[type="number"] {
+            width: 50px;
             text-align: center;
+        }
+        .copies-form input[type="text"] {
+            width: 120px;
         }
 
         .sheet-wrap {
@@ -220,12 +226,15 @@
         $idsQuery = $products->pluck('id')->implode(',');
         $barcodeService = app(\App\Services\BarcodeService::class);
         $stickers = [];
+        $activeBrandLabel = $brandLabel ?? 'MOUTOSHI HANDBAG';
+        $hasCustomSingleOverride = $products->count() === 1 && ! empty($customCode);
         foreach ($products as $prod) {
-            $code = $prod->resolved_barcode;
+            $code = $hasCustomSingleOverride ? $customCode : $prod->resolved_barcode;
+            $titleText = ($products->count() === 1 && ! empty($customTitle)) ? $customTitle : $prod->title;
             $svg = $barcodeService->renderSvg($code, 30, 1.25, false);
             for ($c = 0; $c < $copies; $c++) {
                 $stickers[] = [
-                    'title' => $prod->title,
+                    'title' => $titleText,
                     'sku' => $prod->sku ?: '',
                     'code' => $code,
                     'price' => '৳' . number_format((float) $prod->price, 0),
@@ -244,12 +253,20 @@
         </div>
 
         <div class="toolbar-controls">
-            <form method="GET" action="{{ route('admin.products.barcodes') }}" class="copies-form">
+            <form method="GET" action="{{ route('admin.products.barcodes') }}" class="copies-form" style="flex-wrap:wrap;">
                 @if($idsQuery !== '')
                     <input type="hidden" name="ids" value="{{ $idsQuery }}">
                 @endif
                 <input type="hidden" name="layout" value="{{ $layout }}">
-                <label for="copiesInput">Copies each:</label>
+                <label for="brandInput">Brand:</label>
+                <input id="brandInput" type="text" name="brand" value="{{ $activeBrandLabel }}" placeholder="Brand label">
+                @if($products->count() === 1)
+                    <label for="customCodeInput">Code:</label>
+                    <input id="customCodeInput" type="text" name="custom_code" value="{{ $hasCustomSingleOverride ? $customCode : $products->first()->resolved_barcode }}" placeholder="Custom barcode" style="font-family:monospace;">
+                    <label for="customTitleInput">Title:</label>
+                    <input id="customTitleInput" type="text" name="custom_title" value="{{ !empty($customTitle) ? $customTitle : $products->first()->title }}" placeholder="Custom title">
+                @endif
+                <label for="copiesInput">Copies:</label>
                 <input id="copiesInput" type="number" name="copies" min="1" max="50" value="{{ $copies }}">
                 <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
                     <input type="checkbox" name="price" value="1" {{ $showPrice ? 'checked' : '' }}> Price
@@ -257,11 +274,11 @@
                 <button type="submit" class="btn" style="padding:4px 10px;">Apply</button>
             </form>
 
-            <a href="{{ route('admin.products.barcodes', array_filter(['ids' => $idsQuery ?: null, 'layout' => 'thermal', 'copies' => $copies, 'price' => $showPrice ? '1' : '0'])) }}"
+            <a href="{{ route('admin.products.barcodes', array_filter(['ids' => $idsQuery ?: null, 'layout' => 'thermal', 'copies' => $copies, 'price' => $showPrice ? '1' : '0', 'brand' => $activeBrandLabel, 'custom_code' => $customCode ?: null, 'custom_title' => $customTitle ?: null])) }}"
                class="btn {{ $layout === 'thermal' ? 'active' : '' }}">
                 Thermal Sticker (50×30mm)
             </a>
-            <a href="{{ route('admin.products.barcodes', array_filter(['ids' => $idsQuery ?: null, 'layout' => 'a4', 'copies' => $copies, 'price' => $showPrice ? '1' : '0'])) }}"
+            <a href="{{ route('admin.products.barcodes', array_filter(['ids' => $idsQuery ?: null, 'layout' => 'a4', 'copies' => $copies, 'price' => $showPrice ? '1' : '0', 'brand' => $activeBrandLabel, 'custom_code' => $customCode ?: null, 'custom_title' => $customTitle ?: null])) }}"
                class="btn {{ $layout === 'a4' ? 'active' : '' }}">
                 A4 Sheet (24/page)
             </a>
@@ -278,7 +295,7 @@
                 <div class="a4-sheet">
                     @foreach($page as $stk)
                         <div class="sticker-card">
-                            <div class="stk-brand">MOUTOSHI HANDBAG</div>
+                            <div class="stk-brand">{{ $activeBrandLabel }}</div>
                             <div class="stk-title">{{ $stk['title'] }}</div>
                             <div class="stk-svg">{!! $stk['svg'] !!}</div>
                             <div class="stk-code">{{ $stk['code'] }}</div>
@@ -297,7 +314,7 @@
         @else
             @foreach($stickers as $stk)
                 <div class="sticker-card">
-                    <div class="stk-brand">MOUTOSHI HANDBAG</div>
+                    <div class="stk-brand">{{ $activeBrandLabel }}</div>
                     <div class="stk-title">{{ $stk['title'] }}</div>
                     <div class="stk-svg">{!! $stk['svg'] !!}</div>
                     <div class="stk-code">{{ $stk['code'] }}</div>

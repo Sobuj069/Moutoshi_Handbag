@@ -11,18 +11,22 @@
             $productActionRows[$prodItem->id] = [
                 'id' => $prodItem->id,
                 'title' => $prodItem->title,
+                'barcode' => $prodItem->resolved_barcode,
+                'auto_barcode' => \App\Services\BarcodeService::formatProductCode($prodItem->id),
+                'barcode_svg' => $prodItem->barcode_svg,
                 'is_featured' => (bool) $prodItem->is_featured,
                 'is_sale' => (bool) $prodItem->is_sale,
                 'is_new' => (bool) $prodItem->is_new,
                 'edit_url' => route('admin.products.edit', $prodItem->id),
                 'store_url' => route('product.show', $prodItem->slug),
                 'barcode_url' => route('admin.products.barcodes', ['ids' => $prodItem->id]),
+                'barcode_update_url' => route('admin.products.update-barcode', $prodItem->id),
                 'destroy_url' => route('admin.products.destroy', $prodItem->id),
             ];
         }
     @endphp
 
-    <div @keydown.escape.window="closeProductMenu()"
+    <div @keydown.escape.window="closeProductMenu(); barcodeModalOpen = false; barcodeSettingsOpen = false;"
          @resize.window="closeProductMenu()"
          x-data="{
         selected: [],
@@ -30,6 +34,89 @@
         allSelected: false,
         productMenu: { open: false, productId: null, style: '' },
         productActionRows: @js($productActionRows),
+
+        // Inline Edit Product Barcode Modal
+        barcodeModalOpen: false,
+        barcodeSettingsOpen: false,
+        barcodeSaving: false,
+        barcodeError: '',
+        barcodePreviewSvg: '',
+        barcodeForm: { id: null, title: '', barcode: '', auto_barcode: '', update_url: '', print_url: '' },
+        openBarcodeEdit(prod) {
+            if (!prod) return;
+            this.closeProductMenu();
+            this.barcodeError = '';
+            this.barcodeForm = {
+                id: prod.id,
+                title: prod.title || '',
+                barcode: prod.barcode || '',
+                auto_barcode: prod.auto_barcode || '',
+                update_url: prod.barcode_update_url || '',
+                print_url: prod.barcode_url || ''
+            };
+            this.barcodePreviewSvg = prod.barcode_svg || '';
+            this.barcodeModalOpen = true;
+            this.refreshBarcodePreview();
+        },
+        refreshBarcodePreview() {
+            const code = (this.barcodeForm.barcode || '').trim();
+            if (!code) {
+                this.barcodePreviewSvg = '';
+                return;
+            }
+            fetch('{{ route("admin.products.barcode-preview") }}?code=' + encodeURIComponent(code), {
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data && typeof data.svg === 'string') {
+                    this.barcodePreviewSvg = data.svg;
+                }
+            })
+            .catch(() => {});
+        },
+        resetToAutoBarcode() {
+            this.barcodeForm.barcode = this.barcodeForm.auto_barcode;
+            this.refreshBarcodePreview();
+        },
+        saveProductBarcode() {
+            if (!this.barcodeForm.update_url) return;
+            this.barcodeSaving = true;
+            this.barcodeError = '';
+
+            fetch(this.barcodeForm.update_url, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ barcode: this.barcodeForm.barcode })
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.errors?.barcode?.[0] || data.message || 'Could not update barcode.');
+                }
+                return data;
+            })
+            .then(data => {
+                this.barcodeSaving = false;
+                if (this.productActionRows[this.barcodeForm.id]) {
+                    this.productActionRows[this.barcodeForm.id].barcode = data.barcode;
+                    this.productActionRows[this.barcodeForm.id].barcode_svg = data.svg;
+                }
+                const svgEl = document.getElementById('barcode-svg-' + this.barcodeForm.id);
+                const txtEl = document.getElementById('barcode-text-' + this.barcodeForm.id);
+                if (svgEl) svgEl.innerHTML = data.svg;
+                if (txtEl) txtEl.textContent = data.barcode;
+                this.barcodeModalOpen = false;
+            })
+            .catch(err => {
+                this.barcodeSaving = false;
+                this.barcodeError = err.message;
+            });
+        },
         get currentActionProduct() {
             if (!this.productMenu.productId) return null;
             return this.productActionRows[this.productMenu.productId] || this.productActionRows[String(this.productMenu.productId)] || null;
@@ -218,6 +305,11 @@
 
             <!-- Action Buttons: Barcode Print, Facebook Sync, AI Import & Add Product -->
             <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" @click="barcodeSettingsOpen = true"
+                        class="px-3.5 py-2.5 bg-white border border-neutral-300 hover:border-black text-neutral-800 text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>⚙️ Barcode Format</span>
+                </button>
+
                 <a href="{{ route('admin.products.barcodes') }}" target="_blank" rel="noopener noreferrer"
                    class="px-3.5 py-2.5 bg-white border border-neutral-300 hover:border-black text-neutral-800 text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-2xs flex items-center justify-center gap-1.5">
                     <svg class="w-4 h-4 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>
@@ -379,11 +471,17 @@
                                 </td>
                                 <td class="py-4 px-4 whitespace-nowrap">
                                     <div class="inline-flex flex-col items-start gap-1">
-                                        <div class="w-28 bg-white border border-neutral-200 px-1.5 py-1 rounded-xs">
+                                        <div id="barcode-svg-{{ $product->id }}" class="w-28 bg-white border border-neutral-200 px-1.5 py-1 rounded-xs">
                                             {!! $product->barcode_svg !!}
                                         </div>
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="font-mono text-[11px] font-semibold text-neutral-800">{{ $product->resolved_barcode }}</span>
+                                        <div class="flex items-center gap-2">
+                                            <span id="barcode-text-{{ $product->id }}" class="font-mono text-[11px] font-semibold text-neutral-800">{{ $product->resolved_barcode }}</span>
+                                            <button type="button"
+                                                    @click="openBarcodeEdit(productActionRows[{{ $product->id }}])"
+                                                    title="Edit Barcode"
+                                                    class="text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer">
+                                                Edit
+                                            </button>
                                             <a href="{{ route('admin.products.barcodes', ['ids' => $product->id]) }}"
                                                target="_blank" rel="noopener noreferrer"
                                                title="Print Barcode Sticker"
@@ -493,6 +591,11 @@
                             <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"></path></svg>
                             <span>Print Barcode Sticker</span>
                         </a>
+                        <button type="button" @click="openBarcodeEdit(currentActionProduct)"
+                                class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-blue-700 hover:bg-blue-50 font-semibold transition cursor-pointer">
+                            <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            <span>Edit Barcode</span>
+                        </button>
                     </div>
 
                     <div class="py-1 border-t border-neutral-100">
@@ -647,6 +750,103 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Edit Product Barcode Modal -->
+        <div x-show="barcodeModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <div @click.away="barcodeModalOpen = false" class="bg-white w-full max-w-md rounded-lg shadow-2xl border border-neutral-200 overflow-hidden text-xs">
+                <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-neutral-900">Edit Product Barcode</h3>
+                        <p class="text-[11px] text-neutral-500 mt-0.5 truncate max-w-xs" x-text="barcodeForm.title"></p>
+                    </div>
+                    <button type="button" @click="barcodeModalOpen = false" class="text-neutral-400 hover:text-black text-lg cursor-pointer">✕</button>
+                </div>
+
+                <form @submit.prevent="saveProductBarcode()" class="p-5 space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="font-semibold text-neutral-700">Barcode Value <span class="text-red-500">*</span></label>
+                            <button type="button" @click="resetToAutoBarcode()"
+                                    class="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer">
+                                Reset to Auto (<span x-text="barcodeForm.auto_barcode"></span>)
+                            </button>
+                        </div>
+                        <input type="text"
+                               x-model="barcodeForm.barcode"
+                               @input.debounce.150ms="refreshBarcodePreview()"
+                               required
+                               maxlength="64"
+                               placeholder="e.g. MHB-101 or 8801000001"
+                               class="w-full px-3.5 py-2.5 border border-neutral-300 rounded-md font-mono text-sm font-semibold focus:outline-none focus:border-black">
+                        <p class="text-[11px] text-neutral-400 mt-1">Supports letters, numbers &amp; hyphens (Code 128B scanner-ready).</p>
+                    </div>
+
+                    <div class="p-4 bg-neutral-50 border border-neutral-200 rounded-md flex flex-col items-center justify-center gap-1.5">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Live Scannable Barcode Preview</span>
+                        <div class="bg-white border border-neutral-200 px-3 py-2 rounded-xs min-h-[54px] flex items-center justify-center" x-html="barcodePreviewSvg"></div>
+                        <span class="font-mono text-xs font-bold tracking-wider text-neutral-900" x-text="barcodeForm.barcode || '—'"></span>
+                    </div>
+
+                    <div x-show="barcodeError" x-cloak class="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-md text-xs" x-text="barcodeError"></div>
+
+                    <div class="pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
+                        <a :href="barcodeForm.print_url" target="_blank" class="text-xs font-semibold text-emerald-700 hover:underline">
+                            🖨️ Print Sticker ↗
+                        </a>
+                        <div class="flex items-center gap-2">
+                            <button type="button" @click="barcodeModalOpen = false" class="px-4 py-2 border border-neutral-300 rounded-md font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer">Cancel</button>
+                            <button type="submit" :disabled="barcodeSaving" class="px-5 py-2 bg-neutral-900 hover:bg-black text-white font-semibold rounded-md cursor-pointer">
+                                <span x-text="barcodeSaving ? 'Saving...' : 'Save Barcode'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Global Barcode Format Settings Modal -->
+        <div x-show="barcodeSettingsOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <div @click.away="barcodeSettingsOpen = false" class="bg-white w-full max-w-md rounded-lg shadow-2xl border border-neutral-200 overflow-hidden text-xs">
+                <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-neutral-900">System Barcode Format Settings</h3>
+                        <p class="text-[11px] text-neutral-500 mt-0.5">Customize auto-generated barcode prefix &amp; sticker brand header.</p>
+                    </div>
+                    <button type="button" @click="barcodeSettingsOpen = false" class="text-neutral-400 hover:text-black text-lg cursor-pointer">✕</button>
+                </div>
+
+                <form action="{{ route('admin.products.barcode-settings') }}" method="POST" class="p-5 space-y-4">
+                    @csrf
+
+                    <div>
+                        <label class="block font-semibold text-neutral-700 mb-1.5">Auto Barcode Prefix <span class="text-red-500">*</span></label>
+                        <input type="text" name="barcode_prefix" required maxlength="16" value="{{ $barcodePrefix ?? '8801' }}"
+                               placeholder="e.g. 8801 or MHB-"
+                               class="w-full px-3.5 py-2.5 border border-neutral-300 rounded-md font-mono uppercase focus:outline-none focus:border-black">
+                        <p class="text-[11px] text-neutral-400 mt-1">New products automatically get <code class="font-mono">PREFIX + 000001</code>.</p>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-neutral-700 mb-1.5">Sticker Brand Header Text <span class="text-red-500">*</span></label>
+                        <input type="text" name="barcode_brand_label" required maxlength="60" value="{{ $barcodeBrandLabel ?? 'MOUTOSHI HANDBAG' }}"
+                               placeholder="MOUTOSHI HANDBAG"
+                               class="w-full px-3.5 py-2.5 border border-neutral-300 rounded-md focus:outline-none focus:border-black">
+                    </div>
+
+                    <label class="flex items-start gap-2.5 p-3 bg-amber-50/70 border border-amber-200 rounded-md cursor-pointer">
+                        <input type="checkbox" name="apply_to_existing" value="1" class="w-4 h-4 mt-0.5">
+                        <span class="text-[11px] text-amber-950 leading-snug">
+                            <strong>Regenerate all existing product barcodes</strong> using this new prefix immediately.
+                        </span>
+                    </label>
+
+                    <div class="pt-3 border-t border-neutral-200 flex items-center justify-end gap-2">
+                        <button type="button" @click="barcodeSettingsOpen = false" class="px-4 py-2 border border-neutral-300 rounded-md font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-5 py-2 bg-neutral-900 hover:bg-black text-white font-semibold rounded-md cursor-pointer">Save Settings</button>
+                    </div>
+                </form>
             </div>
         </div>
 

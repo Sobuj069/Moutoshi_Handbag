@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
+
 class BarcodeService
 {
     /**
@@ -39,9 +41,22 @@ class BarcodeService
     /**
      * Format a deterministic, scanner-friendly barcode string from a numeric product ID.
      */
-    public static function formatProductCode(int $productId): string
+    public static function formatProductCode(int $productId, ?string $prefix = null): string
     {
-        return '8801'.str_pad((string) $productId, 6, '0', STR_PAD_LEFT);
+        if ($prefix === null) {
+            try {
+                $prefix = (string) Setting::get('barcode_prefix', '8801');
+            } catch (\Throwable) {
+                $prefix = '8801';
+            }
+        }
+
+        $cleanPrefix = preg_replace('/[^A-Za-z0-9\-]/', '', trim($prefix)) ?? '';
+        if ($cleanPrefix === '') {
+            $cleanPrefix = '8801';
+        }
+
+        return strtoupper($cleanPrefix).str_pad((string) $productId, 6, '0', STR_PAD_LEFT);
     }
 
     /**

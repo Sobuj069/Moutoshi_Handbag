@@ -214,4 +214,63 @@ class BarcodeSystemTest extends TestCase
             ->get(route('admin.barcode.lookup', ['code' => '8801999888']))
             ->assertRedirect(route('admin.products.edit', $product->id));
     }
+
+    public function test_admin_can_edit_product_barcode_inline_preview_svg_and_customize_barcode_settings(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $products = Product::take(2)->get();
+        $first = $products[0];
+        $second = $products[1];
+
+        // 1. Live barcode SVG preview endpoint
+        $this->actingAs($admin)
+            ->getJson(route('admin.products.barcode-preview', ['code' => 'MHB-CUSTOM-01']))
+            ->assertStatus(200)
+            ->assertJson(['code' => 'MHB-CUSTOM-01'])
+            ->assertSee('<svg ', false);
+
+        // 2. Inline barcode update saves custom barcode cleanly
+        $this->actingAs($admin)
+            ->patchJson(route('admin.products.update-barcode', $first->id), [
+                'barcode' => 'MHB-CUSTOM-01',
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'barcode' => 'MHB-CUSTOM-01',
+            ]);
+
+        $this->assertSame('MHB-CUSTOM-01', $first->fresh()->barcode);
+
+        // 3. Duplicate barcode on another product is rejected cleanly (422)
+        $this->actingAs($admin)
+            ->patchJson(route('admin.products.update-barcode', $second->id), [
+                'barcode' => 'MHB-CUSTOM-01',
+            ])
+            ->assertStatus(422);
+
+        // 4. Global barcode format settings (custom prefix + sticker brand header)
+        $this->actingAs($admin)
+            ->post(route('admin.products.barcode-settings'), [
+                'barcode_prefix' => 'MOUTO-',
+                'barcode_brand_label' => 'MOUTOSHI LUXURY BAGS',
+                'apply_to_existing' => true,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('MOUTO-'.str_pad((string) $first->id, 6, '0', STR_PAD_LEFT), $first->fresh()->barcode);
+
+        // 5. Barcode sticker print screen reflects custom brand, custom_code, and custom_title overrides
+        $this->actingAs($admin)
+            ->get(route('admin.products.barcodes', [
+                'ids' => $first->id,
+                'brand' => 'MOUTOSHI LUXURY BAGS',
+                'custom_code' => 'VIP-BAG-999',
+                'custom_title' => 'Signature Eid Tote',
+            ]))
+            ->assertStatus(200)
+            ->assertSee('MOUTOSHI LUXURY BAGS')
+            ->assertSee('VIP-BAG-999')
+            ->assertSee('Signature Eid Tote');
+    }
 }

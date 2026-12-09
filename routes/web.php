@@ -157,6 +157,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Products
     Route::get('products/barcodes', [AdminProductController::class, 'printBarcodes'])->name('products.barcodes');
+    Route::get('products/barcode-preview', [AdminProductController::class, 'barcodePreview'])->name('products.barcode-preview');
+    Route::post('products/barcode-settings', [AdminProductController::class, 'saveBarcodeSettings'])->name('products.barcode-settings');
+    Route::patch('products/{product}/barcode', [AdminProductController::class, 'updateBarcode'])->name('products.update-barcode');
     Route::post('products/ai-import/analyze', [AdminProductController::class, 'aiImportAnalyze'])->name('products.ai-import.analyze');
     Route::post('products/ai-import/quick-create', [AdminProductController::class, 'aiImportQuickCreate'])->name('products.ai-import.quick-create');
     Route::post('products/facebook-sync', [AdminProductController::class, 'facebookSync'])->name('products.facebook-sync');

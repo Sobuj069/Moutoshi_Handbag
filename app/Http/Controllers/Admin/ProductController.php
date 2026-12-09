@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Services\BarcodeService;
 use App\Services\FacebookPageSyncService;
 use App\Services\ProductAiImportService;
 use Illuminate\Http\Request;
@@ -56,8 +57,10 @@ class ProductController extends Controller
 
         $categories = Category::orderBy('name')->get();
         $products = $query->paginate(15)->withQueryString();
+        $barcodePrefix = (string) Setting::get('barcode_prefix', '8801');
+        $barcodeBrandLabel = (string) Setting::get('barcode_brand_label', 'MOUTOSHI HANDBAG');
 
-        return view('admin.products.index', compact('products', 'counts', 'categories'));
+        return view('admin.products.index', compact('products', 'counts', 'categories', 'barcodePrefix', 'barcodeBrandLabel'));
     }
 
     public function create()
@@ -472,8 +475,93 @@ class ProductController extends Controller
         $layout = $request->query('layout') === 'a4' ? 'a4' : 'thermal';
         $copies = max(1, min(50, (int) $request->query('copies', 1)));
         $showPrice = $request->query('price', '1') !== '0';
+        $brandLabel = trim((string) $request->query('brand', Setting::get('barcode_brand_label', 'MOUTOSHI HANDBAG'))) ?: 'MOUTOSHI HANDBAG';
+        $customCode = trim((string) $request->query('custom_code', ''));
+        $customTitle = trim((string) $request->query('custom_title', ''));
 
-        return view('admin.products.barcodes', compact('products', 'layout', 'copies', 'showPrice'));
+        return view('admin.products.barcodes', compact('products', 'layout', 'copies', 'showPrice', 'brandLabel', 'customCode', 'customTitle'));
+    }
+
+    /**
+     * Render a live Code 128B SVG preview for any custom barcode string.
+     */
+    public function barcodePreview(Request $request, BarcodeService $barcodeService)
+    {
+        $code = preg_replace('/[^\x20-\x7E]/', '', trim((string) $request->query('code', ''))) ?? '';
+        if ($code === '') {
+            return response()->json(['svg' => '', 'code' => '']);
+        }
+
+        return response()->json([
+            'code' => $code,
+            'svg' => $barcodeService->renderSvg($code, 38, 1.5, false),
+        ]);
+    }
+
+    /**
+     * Update a product's custom barcode directly from the Admin Products table.
+     */
+    public function updateBarcode(Request $request, Product $product, BarcodeService $barcodeService)
+    {
+        $rawCode = trim((string) $request->input('barcode', ''));
+        if ($rawCode === '') {
+            $rawCode = BarcodeService::formatProductCode((int) $product->id);
+        }
+
+        $cleanCode = preg_replace('/[^\x20-\x7E]/', '', $rawCode) ?? '';
+        $request->merge(['barcode' => $cleanCode]);
+
+        $validated = $request->validate([
+            'barcode' => 'required|string|max:64|unique:products,barcode,'.$product->id,
+        ]);
+
+        $product->update([
+            'barcode' => $validated['barcode'],
+        ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'barcode' => $product->barcode,
+                'svg' => $barcodeService->renderSvg($product->barcode, 30, 1.35, false),
+                'message' => "Barcode updated to {$product->barcode}.",
+            ]);
+        }
+
+        return back()->with('success', "Barcode for '{$product->title}' updated to {$product->barcode}.");
+    }
+
+    /**
+     * Save global system barcode prefix & sticker brand header (and optionally apply new prefix to all products).
+     */
+    public function saveBarcodeSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'barcode_prefix' => 'required|string|max:16|regex:/^[A-Za-z0-9\-]+$/',
+            'barcode_brand_label' => 'required|string|max:60',
+            'apply_to_existing' => 'nullable|boolean',
+        ]);
+
+        $prefix = strtoupper(trim($validated['barcode_prefix']));
+        $brandLabel = trim($validated['barcode_brand_label']);
+
+        Setting::set('barcode_prefix', $prefix);
+        Setting::set('barcode_brand_label', $brandLabel);
+
+        $updatedCount = 0;
+        if ($request->boolean('apply_to_existing')) {
+            foreach (Product::orderBy('id')->get(['id']) as $prod) {
+                $newCode = BarcodeService::formatProductCode((int) $prod->id, $prefix);
+                Product::where('id', $prod->id)->update(['barcode' => $newCode]);
+                $updatedCount++;
+            }
+        }
+
+        $msg = $updatedCount > 0
+            ? "Barcode settings saved & {$updatedCount} product barcode(s) updated with prefix '{$prefix}'."
+            : 'Barcode system settings saved successfully.';
+
+        return back()->with('success', $msg);
     }
 
     public function destroy(Product $product)

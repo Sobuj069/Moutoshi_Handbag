@@ -20,11 +20,16 @@
         </p>
 
         @php $notif = session('order_notifications'); @endphp
-        @if(!empty($notif['email']['sent']) || !empty($notif['whatsapp']['sent']))
+        @if(!empty($notif['email']['sent']) || !empty($notif['sms']['sent']) || !empty($notif['whatsapp']['sent']))
             <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
                 @if(!empty($notif['email']['sent']) && $order->customer_email)
                     <span class="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
                         ✓ Confirmation email sent to {{ $order->customer_email }}
+                    </span>
+                @endif
+                @if(!empty($notif['sms']['sent']))
+                    <span class="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        ✓ SMS confirmation sent to {{ $order->customer_phone }}
                     </span>
                 @endif
                 @if(!empty($notif['whatsapp']['sent']))

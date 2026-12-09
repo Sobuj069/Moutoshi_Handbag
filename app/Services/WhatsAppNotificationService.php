@@ -221,6 +221,47 @@ class WhatsAppNotificationService
     }
 
     /**
+     * Send an instant New Order alert to the store owner's WhatsApp number (when configured).
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array{sent: bool, message: string}
+     */
+    public function sendAdminOrderAlert(Order $order, array $overrides = []): array
+    {
+        if (! $this->isConfigured($overrides)) {
+            return ['sent' => false, 'message' => 'WhatsApp API not configured.'];
+        }
+
+        $adminPhone = trim((string) ($overrides['admin_order_phone'] ?? Setting::get('admin_order_phone', '')));
+        if ($adminPhone === '') {
+            return ['sent' => false, 'message' => 'No admin alert phone configured.'];
+        }
+
+        $phone = $this->normalizePhone($adminPhone);
+        if (strlen($phone) < 10) {
+            return ['sent' => false, 'message' => 'Invalid admin alert phone number.'];
+        }
+
+        $order->loadMissing('items');
+        $qty = (int) $order->items->sum('quantity');
+        $total = number_format((float) $order->total, 0);
+        $zone = $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka';
+
+        $alertText = "🛍️ *NEW ORDER #{$order->order_number}*\n"
+            ."Customer: {$order->customer_name}\n"
+            ."Phone: {$order->customer_phone}\n"
+            ."Items: {$qty} bag(s) | Total: *৳{$total}*\n"
+            ."Zone: {$zone}\n"
+            ."Address: {$order->delivery_address}";
+
+        return $this->dispatch($phone, $alertText, [
+            'order_number' => $order->order_number,
+            'customer_name' => $order->customer_name,
+            'total' => (float) $order->total,
+        ], $overrides);
+    }
+
+    /**
      * Send a test WhatsApp message from Admin Settings.
      *
      * @param  array<string, mixed>  $overrides

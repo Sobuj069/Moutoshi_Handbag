@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminNewOrderMail;
 use App\Mail\OrderConfirmationMail;
 use App\Models\Order;
 use App\Models\Product;
@@ -279,5 +280,75 @@ class OrderNotificationsTest extends TestCase
                 && str_contains((string) ($request['invoice_image_url'] ?? ''), '/invoice/MH-API01/')
                 && str_ends_with((string) ($request['invoice_image_url'] ?? ''), '.png');
         });
+    }
+
+    public function test_order_automatically_sends_customer_and_admin_gmail_plus_phone_sms(): void
+    {
+        Mail::fake();
+        Http::fake([
+            'https://bulksmsbd.net/*' => Http::response(['response_code' => 202, 'success_message' => 'SMS Submitted Successfully'], 200),
+        ]);
+
+        Setting::set('admin_order_email_enabled', '1');
+        Setting::set('admin_order_email', 'owner@gmail.com');
+        Setting::set('admin_order_phone', '01721551970');
+        Setting::set('sms_enabled', '1');
+        Setting::set('sms_provider', 'bulksmsbd');
+        Setting::set('sms_api_key', 'test_bulk_api_key');
+        Setting::set('sms_sender_id', '8809617612345');
+
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $this->post('/quick-checkout', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'customer_name' => 'Tasnia Rahman',
+            'customer_phone' => '01755443322',
+            'customer_email' => 'tasnia@gmail.com',
+            'delivery_address' => 'Dhanmondi 15, Dhaka',
+            'city_zone' => 'inside_dhaka',
+        ])->assertRedirect();
+
+        $order = Order::where('customer_phone', '01755443322')->latest('id')->firstOrFail();
+
+        // Both customer Gmail AND admin Gmail receive automatic emails
+        Mail::assertSent(OrderConfirmationMail::class, fn (OrderConfirmationMail $mail): bool => $mail->hasTo('tasnia@gmail.com'));
+        Mail::assertSent(AdminNewOrderMail::class, fn (AdminNewOrderMail $mail): bool => $mail->hasTo('owner@gmail.com') && $mail->order->order_number === $order->order_number);
+
+        // Both customer phone AND admin phone receive automatic SMS via BulkSMSBD
+        Http::assertSent(function ($request) use ($order): bool {
+            return str_contains($request->url(), 'bulksmsbd.net/api/smsapi')
+                && $request['number'] === '8801755443322'
+                && str_contains((string) $request['message'], $order->order_number);
+        });
+
+        Http::assertSent(function ($request) use ($order): bool {
+            return str_contains($request->url(), 'bulksmsbd.net/api/smsapi')
+                && $request['number'] === '8801721551970'
+                && str_contains((string) $request['message'], 'New Order #'.$order->order_number);
+        });
+    }
+
+    public function test_admin_can_test_and_save_sms_gateway_from_settings(): void
+    {
+        Http::fake([
+            'https://api.sms.net.bd/*' => Http::response(['error' => 0, 'msg' => 'Request successfully submitted'], 200),
+        ]);
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->postJson('/admin/settings/test-sms', [
+                'test_phone' => '01721551970',
+                'sms_provider' => 'alpha_sms',
+                'sms_api_key' => 'alpha_live_key_123',
+                'sms_sender_id' => 'MOUTOSHI',
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $this->assertSame('1', Setting::get('sms_enabled'));
+        $this->assertSame('alpha_sms', Setting::get('sms_provider'));
+        $this->assertSame('alpha_live_key_123', Setting::get('sms_api_key'));
     }
 }

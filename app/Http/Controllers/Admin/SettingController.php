@@ -11,6 +11,7 @@ use App\Services\FraudCheckerService;
 use App\Services\MetaConversionsService;
 use App\Services\PathaoService;
 use App\Services\ProductAiImportService;
+use App\Services\SmsNotificationService;
 use App\Services\WhatsAppNotificationService;
 use Illuminate\Http\Request;
 
@@ -73,6 +74,13 @@ class SettingController extends Controller
             'mail_password',
             'mail_from_address',
             'mail_from_name',
+            'admin_order_email',
+            'admin_order_phone',
+            // Automatic Phone SMS Gateway Settings
+            'sms_provider',
+            'sms_api_key',
+            'sms_sender_id',
+            'sms_webhook_url',
             // WhatsApp Automatic Order Notification Settings
             'whatsapp_provider',
             'whatsapp_phone_number_id',
@@ -101,6 +109,14 @@ class SettingController extends Controller
 
         if ($request->has('wa_settings_present')) {
             Setting::set('whatsapp_enabled', $request->boolean('whatsapp_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('sms_settings_present')) {
+            Setting::set('sms_enabled', $request->boolean('sms_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('admin_alert_settings_present')) {
+            Setting::set('admin_order_email_enabled', $request->boolean('admin_order_email_enabled') ? '1' : '0');
         }
 
         if ($request->hasFile('logo_file')) {
@@ -297,6 +313,29 @@ class SettingController extends Controller
                 Setting::set($k, $v);
             }
             $result['message'] .= ' (Meta CAPI settings saved!)';
+        }
+
+        return response()->json($result);
+    }
+
+    public function testSms(Request $request, SmsNotificationService $smsService)
+    {
+        $toPhone = trim((string) $request->input('test_phone', ''));
+        $overrides = [
+            'sms_enabled' => '1',
+            'sms_provider' => trim((string) $request->input('sms_provider', Setting::get('sms_provider', 'bulksmsbd'))),
+            'sms_api_key' => trim((string) $request->input('sms_api_key', Setting::get('sms_api_key', ''))),
+            'sms_sender_id' => trim((string) $request->input('sms_sender_id', Setting::get('sms_sender_id', ''))),
+            'sms_webhook_url' => trim((string) $request->input('sms_webhook_url', Setting::get('sms_webhook_url', ''))),
+        ];
+
+        $result = $smsService->testConnection($toPhone, $overrides);
+
+        if ($result['success']) {
+            foreach ($overrides as $k => $v) {
+                Setting::set($k, $v);
+            }
+            $result['message'] .= ' (SMS settings saved & enabled!)';
         }
 
         return response()->json($result);

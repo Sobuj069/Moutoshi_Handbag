@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\AdminNewOrderMail;
 use App\Mail\CustomerOtpMail;
 use App\Mail\OrderConfirmationMail;
 use App\Models\Order;
@@ -139,6 +140,56 @@ class DynamicMailService
             $this->sendMailableViaSmtpWithFallback($toEmail, new OrderConfirmationMail($order));
 
             return ['sent' => true, 'message' => "Order confirmation sent via SMTP to {$toEmail}."];
+        } catch (\Throwable $e) {
+            return ['sent' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Send an instant New Order Alert HTML email to the store owner's Gmail (works even if customer gave no email).
+     *
+     * @return array{sent: bool, message: string}
+     */
+    public function sendAdminOrderAlert(Order $order): array
+    {
+        if (Setting::get('admin_order_email_enabled', '1') !== '1') {
+            return ['sent' => false, 'message' => 'Admin order email alerts are disabled.'];
+        }
+
+        $adminEmail = trim((string) Setting::get('admin_order_email', ''));
+        if ($adminEmail === '') {
+            $adminEmail = trim((string) Setting::get('mail_username', ''));
+        }
+        if ($adminEmail === '' || ! filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['sent' => false, 'message' => 'No valid admin notification email configured.'];
+        }
+
+        $order->loadMissing('items');
+
+        if (app()->environment('testing')) {
+            Mail::to($adminEmail)->send(new AdminNewOrderMail($order));
+
+            return ['sent' => true, 'message' => "Admin order alert sent to {$adminEmail}."];
+        }
+
+        if (! $this->isSmtpConfigured()) {
+            return ['sent' => false, 'message' => 'Email delivery is not configured in Admin Settings.'];
+        }
+
+        try {
+            $provider = trim((string) Setting::get('mail_provider', 'smtp'));
+            $subject = "New Order #{$order->order_number} (৳".number_format((float) $order->total, 0).") — {$order->customer_name}";
+            $htmlContent = view('emails.admin-new-order', ['order' => $order])->render();
+
+            if ($provider === 'brevo') {
+                $this->sendRawHtmlViaBrevoApi($adminEmail, $subject, $htmlContent);
+
+                return ['sent' => true, 'message' => "Admin alert sent via Brevo to {$adminEmail}."];
+            }
+
+            $this->sendMailableViaSmtpWithFallback($adminEmail, new AdminNewOrderMail($order));
+
+            return ['sent' => true, 'message' => "Admin alert sent via SMTP to {$adminEmail}."];
         } catch (\Throwable $e) {
             return ['sent' => false, 'message' => $e->getMessage()];
         }

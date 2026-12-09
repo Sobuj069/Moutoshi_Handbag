@@ -11,6 +11,7 @@ use App\Services\BlocklistService;
 use App\Services\CouponService;
 use App\Services\DynamicMailService;
 use App\Services\MetaConversionsService;
+use App\Services\SmsNotificationService;
 use App\Services\WhatsAppNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class CheckoutController extends Controller
         protected AnalyticsService $analyticsService,
         protected DynamicMailService $mailService,
         protected WhatsAppNotificationService $whatsAppService,
+        protected SmsNotificationService $smsService,
         protected CouponService $couponService,
         protected BlocklistService $blocklistService,
         protected MetaConversionsService $metaCapi
@@ -349,13 +351,15 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Dispatch automatic Email and WhatsApp confirmations for a newly placed order.
+     * Dispatch automatic Email (customer + admin), Phone SMS (customer + admin), and WhatsApp confirmations for a newly placed order.
      *
-     * @return array{email: array{sent: bool, message: string}, whatsapp: array{sent: bool, message: string}}
+     * @return array{email: array{sent: bool, message: string}, admin_email: array{sent: bool, message: string}, sms: array{sent: bool, message: string}, whatsapp: array{sent: bool, message: string}}
      */
     protected function dispatchOrderNotifications(Order $order): array
     {
         $emailResult = ['sent' => false, 'message' => 'No customer email provided.'];
+        $adminEmailResult = ['sent' => false, 'message' => 'Admin email alert not configured.'];
+        $smsResult = ['sent' => false, 'message' => 'SMS gateway not configured.'];
         $whatsappResult = ['sent' => false, 'message' => 'WhatsApp not configured.'];
 
         try {
@@ -368,16 +372,35 @@ class CheckoutController extends Controller
         }
 
         try {
+            $adminEmailResult = $this->mailService->sendAdminOrderAlert($order);
+        } catch (\Throwable $e) {
+            Log::warning("Order #{$order->order_number} admin email exception: {$e->getMessage()}");
+        }
+
+        try {
+            $smsResult = $this->smsService->sendOrderConfirmation($order);
+            if (! $smsResult['sent'] && $this->smsService->isConfigured()) {
+                Log::warning("Order #{$order->order_number} SMS notification failed: {$smsResult['message']}");
+            }
+            $this->smsService->sendAdminOrderAlert($order);
+        } catch (\Throwable $e) {
+            Log::warning("Order #{$order->order_number} SMS exception: {$e->getMessage()}");
+        }
+
+        try {
             $whatsappResult = $this->whatsAppService->sendOrderConfirmation($order);
             if (! $whatsappResult['sent'] && $this->whatsAppService->isConfigured()) {
                 Log::warning("Order #{$order->order_number} WhatsApp notification failed: {$whatsappResult['message']}");
             }
+            $this->whatsAppService->sendAdminOrderAlert($order);
         } catch (\Throwable $e) {
             Log::warning("Order #{$order->order_number} WhatsApp exception: {$e->getMessage()}");
         }
 
         return [
             'email' => $emailResult,
+            'admin_email' => $adminEmailResult,
+            'sms' => $smsResult,
             'whatsapp' => $whatsappResult,
         ];
     }

@@ -221,6 +221,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/exchange-facebook-token', [AdminSettingController::class, 'exchangeFacebookToken'])->name('settings.exchange-facebook-token');
     Route::post('/settings/test-fraud-checker', [AdminSettingController::class, 'testFraudChecker'])->name('settings.test-fraud-checker');
     Route::post('/settings/test-mail', [AdminSettingController::class, 'testMail'])->name('settings.test-mail');
+    Route::post('/settings/test-sms', [AdminSettingController::class, 'testSms'])->name('settings.test-sms');
     Route::post('/settings/test-whatsapp', [AdminSettingController::class, 'testWhatsApp'])->name('settings.test-whatsapp');
     Route::post('/settings/test-meta-capi', [AdminSettingController::class, 'testMetaCapi'])->name('settings.test-meta-capi');
 });

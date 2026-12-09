@@ -610,6 +610,19 @@
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black">
                         <input type="hidden" name="mail_from_address" id="mail_from_address_input" value="{{ $settings['mail_from_address'] ?? ($settings['mail_username'] ?? '') }}">
                     </div>
+                    <div class="md:col-span-3 p-3.5 bg-white border border-blue-200/80 rounded-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <input type="hidden" name="admin_alert_settings_present" value="1">
+                        <div class="flex-1">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-neutral-800 mb-1">Admin New Order Alert Gmail (নতুন অর্ডার এলে আপনার Gmail-এ অটো মেইল)</label>
+                            <input type="email" name="admin_order_email" value="{{ $settings['admin_order_email'] ?? ($settings['mail_username'] ?? '') }}"
+                                   placeholder="owner@gmail.com (leave blank to use Sender Gmail)"
+                                   class="w-full text-xs px-3.5 py-2 border border-neutral-300 bg-white focus:outline-none focus:border-black">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs font-bold text-neutral-800 cursor-pointer shrink-0 pt-2 md:pt-5">
+                            <input type="checkbox" name="admin_order_email_enabled" value="1" {{ ($settings['admin_order_email_enabled'] ?? '1') === '1' ? 'checked' : '' }} class="w-4 h-4">
+                            <span>Auto-Email Admin on New Order</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-blue-200/80">
@@ -733,6 +746,88 @@
                     <span id="testWaStatus" class="text-xs font-medium text-neutral-600"></span>
                 </div>
                 <div id="testWaResult" class="hidden p-3 text-xs rounded-xs border"></div>
+            </div>
+
+            <!-- 10B. Automatic Phone SMS Order Notifications -->
+            <div id="sms-section" class="bg-amber-50/40 border border-amber-200 p-6 rounded-xs space-y-4"
+                 x-data="{ smsProvider: '{{ $settings['sms_provider'] ?? 'bulksmsbd' }}' }">
+                <input type="hidden" name="sms_settings_present" value="1">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-amber-200 gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+                            10B. AUTOMATIC PHONE SMS NOTIFICATIONS (অর্ডার করলেই নাম্বারে অটো SMS)
+                        </h3>
+                        <p class="text-[11px] text-neutral-600 mt-0.5">
+                            কাস্টমার অর্ডার করলেই তার মোবাইল নাম্বারে (এবং আপনার অ্যাডমিন নাম্বারে) অটোমেটিক SMS চলে যাবে — WhatsApp না থাকলেও ১০০% ডেলিভার হবে।
+                        </p>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0">
+                        <input type="checkbox" name="sms_enabled" value="1" {{ ($settings['sms_enabled'] ?? '0') === '1' ? 'checked' : '' }} class="w-4 h-4">
+                        <span>Enable Auto SMS</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMS Gateway Provider (Bangladesh)</label>
+                        <select name="sms_provider" id="sms_provider_input" x-model="smsProvider"
+                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-semibold">
+                            <option value="bulksmsbd">BulkSMSBD (bulksmsbd.net — Most Popular in BD)</option>
+                            <option value="alpha_sms">Alpha SMS (sms.net.bd)</option>
+                            <option value="greenweb">GreenWeb / BDBulkSMS (greenweb.com.bd)</option>
+                            <option value="webhook">Custom HTTP SMS Gateway / Webhook</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Admin Alert Phone (অর্ডার এলে আপনার ফোনে SMS/WA)</label>
+                        <input type="text" name="admin_order_phone" value="{{ $settings['admin_order_phone'] ?? '' }}"
+                               placeholder="e.g. 01721551970 (optional)"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                            <span x-text="smsProvider === 'greenweb' ? 'GreenWeb Token *' : (smsProvider === 'webhook' ? 'Bearer Token (Optional)' : 'SMS API Key *')"></span>
+                        </label>
+                        <div class="relative">
+                            <input type="password" name="sms_api_key" id="sms_api_key_input" value="{{ $settings['sms_api_key'] ?? '' }}"
+                                   autocomplete="new-password" placeholder="Paste your SMS gateway API key / token..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('sms_api_key_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+
+                    <div x-show="smsProvider === 'bulksmsbd' || smsProvider === 'alpha_sms'">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                            Sender ID <span x-show="smsProvider === 'bulksmsbd'">*</span>
+                        </label>
+                        <input type="text" name="sms_sender_id" id="sms_sender_id_input" value="{{ $settings['sms_sender_id'] ?? '' }}"
+                               placeholder="e.g. 8809617612345 or MOUTOSHI"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+
+                    <div x-show="smsProvider === 'webhook'" x-cloak>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Custom SMS Webhook URL *</label>
+                        <input type="url" name="sms_webhook_url" id="sms_webhook_url_input" value="{{ $settings['sms_webhook_url'] ?? '' }}"
+                               placeholder="https://your-sms-gateway/send"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-200/80">
+                    <input type="text" id="test_sms_phone_input" value="{{ $settings['admin_order_phone'] ?? '' }}" placeholder="Test Phone: 017XXXXXXXX"
+                           class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs font-mono w-56">
+                    <button type="button" id="btnTestSms"
+                            class="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        📱 Send Test SMS
+                    </button>
+                    <span id="testSmsStatus" class="text-xs font-medium text-neutral-600"></span>
+                </div>
+                <div id="testSmsResult" class="hidden p-3 text-xs rounded-xs border"></div>
             </div>
 
             <!-- 11. Meta Pixel & Server-Side Conversions API (CAPI) -->
@@ -1234,6 +1329,52 @@
                 btn.disabled = false;
                 resultEl.classList.remove('hidden');
                 statusEl.innerText = data.success ? '✓ WhatsApp Sent!' : '✕ Failed';
+                resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
+                resultEl.innerText = data.message;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusEl.innerText = '✕ Error';
+                resultEl.classList.remove('hidden');
+                resultEl.className = 'p-3 text-xs rounded-xs border bg-red-50 border-red-200 text-red-800';
+                resultEl.innerText = err.message;
+            });
+        });
+
+        // Test SMS Order Notification
+        document.getElementById('btnTestSms')?.addEventListener('click', function() {
+            const btn = this;
+            const statusEl = document.getElementById('testSmsStatus');
+            const resultEl = document.getElementById('testSmsResult');
+            const testPhone = document.getElementById('test_sms_phone_input').value.trim();
+            if (!testPhone) {
+                alert('Please enter a mobile number (e.g. 017XXXXXXXX) to send a test SMS.');
+                return;
+            }
+            btn.disabled = true;
+            statusEl.innerText = 'Sending test SMS...';
+            resultEl.classList.add('hidden');
+
+            fetch('{{ route("admin.settings.test-sms") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    test_phone: testPhone,
+                    sms_provider: document.getElementById('sms_provider_input').value,
+                    sms_api_key: document.getElementById('sms_api_key_input')?.value.trim(),
+                    sms_sender_id: document.getElementById('sms_sender_id_input')?.value.trim(),
+                    sms_webhook_url: document.getElementById('sms_webhook_url_input')?.value.trim(),
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                resultEl.classList.remove('hidden');
+                statusEl.innerText = data.success ? '✓ SMS Sent!' : '✕ Failed';
                 resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800 font-semibold' : 'bg-red-50 border-red-200 text-red-800');
                 resultEl.innerText = data.message;
             })

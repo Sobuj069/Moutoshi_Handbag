@@ -142,7 +142,6 @@
             </div>
             <div style="text-align: left;">
                 <h2 style="margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 0.06em;">INVOICE</h2>
-                <p style="margin: 3px 0 0; color: #111; font-weight: bold; font-family: monospace;">{{ $order->order_number }}</p>
                 <p style="margin: 2px 0 8px; color: #777; font-size: 11px;">Date: {{ $order->created_at->format('d M, Y') }}</p>
                 <div style="display: inline-block; text-align: center;">
                     {!! app(\App\Services\BarcodeService::class)->renderSvg((string) $order->order_number, 32, 1.35, false) !!}

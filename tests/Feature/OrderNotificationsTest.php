@@ -351,4 +351,54 @@ class OrderNotificationsTest extends TestCase
         $this->assertSame('alpha_sms', Setting::get('sms_provider'));
         $this->assertSame('alpha_live_key_123', Setting::get('sms_api_key'));
     }
+
+    public function test_textbee_free_android_sim_sms_sends_test_and_live_order_sms(): void
+    {
+        Mail::fake();
+        Http::fake([
+            'https://api.textbee.dev/*' => Http::response([
+                'data' => [
+                    'success' => true,
+                    'message' => 'SMS batch queued successfully',
+                    'smsBatchId' => 'batch_123',
+                ],
+            ], 201),
+        ]);
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->postJson('/admin/settings/test-sms', [
+                'test_phone' => '01721551970',
+                'sms_provider' => 'textbee',
+                'sms_api_key' => 'tb_secret_key_999',
+                'sms_device_id' => 'dev_android_001',
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $this->assertSame('1', Setting::get('sms_enabled'));
+        $this->assertSame('textbee', Setting::get('sms_provider'));
+        $this->assertSame('dev_android_001', Setting::get('sms_device_id'));
+
+        $product = Product::where('is_active', true)->firstOrFail();
+        $this->post('/quick-checkout', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'customer_name' => 'Nabila Islam',
+            'customer_phone' => '01812345678',
+            'delivery_address' => 'Mirpur 12, Dhaka',
+            'city_zone' => 'inside_dhaka',
+        ])->assertRedirect();
+
+        $order = Order::where('customer_phone', '01812345678')->latest('id')->firstOrFail();
+
+        Http::assertSent(function ($request) use ($order): bool {
+            return $request->url() === 'https://api.textbee.dev/api/v1/gateway/send-sms'
+                && $request->hasHeader('x-api-key', 'tb_secret_key_999')
+                && $request['deviceId'] === 'dev_android_001'
+                && $request['recipients'] === ['+8801812345678']
+                && str_contains((string) $request['message'], $order->order_number);
+        });
+    }
 }

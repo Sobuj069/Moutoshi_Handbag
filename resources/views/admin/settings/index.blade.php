@@ -750,7 +750,7 @@
 
             <!-- 10B. Automatic Phone SMS Order Notifications -->
             <div id="sms-section" class="bg-amber-50/40 border border-amber-200 p-6 rounded-xs space-y-4"
-                 x-data="{ smsProvider: '{{ $settings['sms_provider'] ?? 'bulksmsbd' }}' }">
+                 x-data="{ smsProvider: '{{ $settings['sms_provider'] ?? 'textbee' }}' }">
                 <input type="hidden" name="sms_settings_present" value="1">
                 <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-amber-200 gap-2">
                     <div>
@@ -759,7 +759,7 @@
                             10B. AUTOMATIC PHONE SMS NOTIFICATIONS (অর্ডার করলেই নাম্বারে অটো SMS)
                         </h3>
                         <p class="text-[11px] text-neutral-600 mt-0.5">
-                            কাস্টমার অর্ডার করলেই তার মোবাইল নাম্বারে (এবং আপনার অ্যাডমিন নাম্বারে) অটোমেটিক SMS চলে যাবে — WhatsApp না থাকলেও ১০০% ডেলিভার হবে।
+                            কাস্টমার অর্ডার করলেই তার মোবাইল নাম্বারে (এবং আপনার অ্যাডমিন নাম্বারে) অটোমেটিক SMS চলে যাবে — <strong>TextBee</strong> দিয়ে নিজের Android ফোনের সিম থেকেই ফ্রি Auto SMS পাঠাতে পারবেন!
                         </p>
                     </div>
                     <label class="flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0">
@@ -770,10 +770,11 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMS Gateway Provider (Bangladesh)</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">SMS Gateway Provider</label>
                         <select name="sms_provider" id="sms_provider_input" x-model="smsProvider"
                                 class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-semibold">
-                            <option value="bulksmsbd">BulkSMSBD (bulksmsbd.net — Most Popular in BD)</option>
+                            <option value="textbee">TextBee — Free Android SIM SMS (textbee.dev — 300 Free SMS/mo)</option>
+                            <option value="bulksmsbd">BulkSMSBD (bulksmsbd.net — BD Paid Gateway)</option>
                             <option value="alpha_sms">Alpha SMS (sms.net.bd)</option>
                             <option value="greenweb">GreenWeb / BDBulkSMS (greenweb.com.bd)</option>
                             <option value="webhook">Custom HTTP SMS Gateway / Webhook</option>
@@ -790,18 +791,27 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                            <span x-text="smsProvider === 'greenweb' ? 'GreenWeb Token *' : (smsProvider === 'webhook' ? 'Bearer Token (Optional)' : 'SMS API Key *')"></span>
+                            <span x-text="smsProvider === 'textbee' ? 'TextBee API Key *' : (smsProvider === 'greenweb' ? 'GreenWeb Token *' : (smsProvider === 'webhook' ? 'Bearer Token (Optional)' : 'SMS API Key *'))"></span>
                         </label>
                         <div class="relative">
                             <input type="password" name="sms_api_key" id="sms_api_key_input" value="{{ $settings['sms_api_key'] ?? '' }}"
-                                   autocomplete="new-password" placeholder="Paste your SMS gateway API key / token..."
+                                   autocomplete="new-password" placeholder="Paste your API key / token..."
                                    class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
                             <button type="button" onclick="toggleFieldVisibility('sms_api_key_input')"
                                     class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
                         </div>
                     </div>
 
-                    <div x-show="smsProvider === 'bulksmsbd' || smsProvider === 'alpha_sms'">
+                    <div x-show="smsProvider === 'textbee'">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                            TextBee Android Device ID <span class="text-neutral-400 font-normal normal-case">(Optional — uses active phone)</span>
+                        </label>
+                        <input type="text" name="sms_device_id" id="sms_device_id_input" value="{{ $settings['sms_device_id'] ?? '' }}"
+                               placeholder="e.g. 67a1b2c3d4e5f67890123456"
+                               class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                    </div>
+
+                    <div x-show="smsProvider === 'bulksmsbd' || smsProvider === 'alpha_sms'" x-cloak>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
                             Sender ID <span x-show="smsProvider === 'bulksmsbd'">*</span>
                         </label>
@@ -816,6 +826,17 @@
                                placeholder="https://your-sms-gateway/send"
                                class="w-full text-xs px-3.5 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
                     </div>
+                </div>
+
+                <!-- Quick TextBee Setup Guide -->
+                <div x-show="smsProvider === 'textbee'" class="p-3.5 bg-white border border-amber-200/80 rounded-xs text-[11px] text-neutral-700 space-y-1">
+                    <p class="font-bold text-neutral-900">📱 TextBee ২-মিনিটে সেটআপ (ফ্রি Android SIM Auto SMS):</p>
+                    <ol class="list-decimal list-inside space-y-0.5 leading-relaxed">
+                        <li><a href="https://textbee.dev" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold underline">textbee.dev</a>-এ ফ্রি অ্যাকাউন্ট খুলুন এবং ড্যাশবোর্ড থেকে <strong>Android APK</strong> আপনার ফোনে ইনস্টল করুন।</li>
+                        <li>অ্যাপ ওপেন করে <strong>SMS Permission Allow</strong> দিন এবং ড্যাশবোর্ডের <strong>QR Code</strong> স্ক্যান করে ফোন কানেক্ট করুন।</li>
+                        <li>ড্যাশবোর্ড থেকে <strong>Generate API Key</strong> কপি করে উপরের <strong>TextBee API Key</strong> ঘরে বসান (চাইলে <strong>Device ID</strong>-ও দিতে পারেন)।</li>
+                        <li>নিচে আপনার নাম্বার দিয়ে <strong>📱 Send Test SMS</strong> ক্লিক করুন — আপনার ফোনের সিম থেকেই অটো SMS চলে যাবে!</li>
+                    </ol>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-200/80">
@@ -1366,6 +1387,7 @@
                     test_phone: testPhone,
                     sms_provider: document.getElementById('sms_provider_input').value,
                     sms_api_key: document.getElementById('sms_api_key_input')?.value.trim(),
+                    sms_device_id: document.getElementById('sms_device_id_input')?.value.trim(),
                     sms_sender_id: document.getElementById('sms_sender_id_input')?.value.trim(),
                     sms_webhook_url: document.getElementById('sms_webhook_url_input')?.value.trim(),
                 })

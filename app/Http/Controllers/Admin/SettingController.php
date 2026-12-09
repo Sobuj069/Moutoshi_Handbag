@@ -79,6 +79,7 @@ class SettingController extends Controller
             // Automatic Phone SMS Gateway Settings
             'sms_provider',
             'sms_api_key',
+            'sms_device_id',
             'sms_sender_id',
             'sms_webhook_url',
             // WhatsApp Automatic Order Notification Settings
@@ -323,8 +324,9 @@ class SettingController extends Controller
         $toPhone = trim((string) $request->input('test_phone', ''));
         $overrides = [
             'sms_enabled' => '1',
-            'sms_provider' => trim((string) $request->input('sms_provider', Setting::get('sms_provider', 'bulksmsbd'))),
+            'sms_provider' => trim((string) $request->input('sms_provider', Setting::get('sms_provider', 'textbee'))),
             'sms_api_key' => trim((string) $request->input('sms_api_key', Setting::get('sms_api_key', ''))),
+            'sms_device_id' => trim((string) $request->input('sms_device_id', Setting::get('sms_device_id', ''))),
             'sms_sender_id' => trim((string) $request->input('sms_sender_id', Setting::get('sms_sender_id', ''))),
             'sms_webhook_url' => trim((string) $request->input('sms_webhook_url', Setting::get('sms_webhook_url', ''))),
         ];

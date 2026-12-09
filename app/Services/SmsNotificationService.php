@@ -53,9 +53,10 @@ class SmsNotificationService
             return false;
         }
 
-        $provider = (string) ($overrides['sms_provider'] ?? Setting::get('sms_provider', 'bulksmsbd'));
+        $provider = (string) ($overrides['sms_provider'] ?? Setting::get('sms_provider', 'textbee'));
 
         return match ($provider) {
+            'textbee' => trim((string) ($overrides['sms_api_key'] ?? Setting::get('sms_api_key', ''))) !== '',
             'bulksmsbd' => trim((string) ($overrides['sms_api_key'] ?? Setting::get('sms_api_key', ''))) !== ''
                 && trim((string) ($overrides['sms_sender_id'] ?? Setting::get('sms_sender_id', ''))) !== '',
             'alpha_sms', 'greenweb' => trim((string) ($overrides['sms_api_key'] ?? Setting::get('sms_api_key', ''))) !== '',
@@ -198,14 +199,49 @@ class SmsNotificationService
      */
     protected function dispatch(string $phoneBd, string $message, array $meta = [], array $overrides = []): array
     {
-        $provider = (string) ($overrides['sms_provider'] ?? Setting::get('sms_provider', 'bulksmsbd'));
+        $provider = (string) ($overrides['sms_provider'] ?? Setting::get('sms_provider', 'textbee'));
         $apiKey = trim((string) ($overrides['sms_api_key'] ?? Setting::get('sms_api_key', '')));
         $senderId = trim((string) ($overrides['sms_sender_id'] ?? Setting::get('sms_sender_id', '')));
+        $deviceId = trim((string) ($overrides['sms_device_id'] ?? Setting::get('sms_device_id', '')));
 
         try {
             $http = Http::timeout(12)->withOptions([
                 'curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4],
             ]);
+
+            if ($provider === 'textbee') {
+                $payload = [
+                    'recipients' => ['+'.$phoneBd],
+                    'message' => $message,
+                ];
+                if ($deviceId !== '') {
+                    $payload['deviceId'] = $deviceId;
+                }
+
+                $response = $http->withHeaders([
+                    'x-api-key' => $apiKey,
+                ])->post('https://api.textbee.dev/api/v1/gateway/send-sms', $payload);
+
+                if ($response->status() === 404 && $deviceId !== '') {
+                    $response = $http->withHeaders([
+                        'x-api-key' => $apiKey,
+                    ])->post("https://api.textbee.dev/api/v1/gateway/devices/{$deviceId}/send-sms", [
+                        'recipients' => ['+'.$phoneBd],
+                        'message' => $message,
+                    ]);
+                }
+
+                if ($response->successful()) {
+                    return ['sent' => true, 'message' => "SMS queued via TextBee Android SIM to +{$phoneBd}."];
+                }
+
+                $errMsg = $response->json('message') ?? $response->json('error') ?? substr($response->body(), 0, 200);
+                if (is_array($errMsg)) {
+                    $errMsg = implode(', ', $errMsg);
+                }
+
+                return ['sent' => false, 'message' => "TextBee HTTP {$response->status()}: {$errMsg}"];
+            }
 
             if ($provider === 'bulksmsbd') {
                 $response = $http->asForm()->post('https://bulksmsbd.net/api/smsapi', [

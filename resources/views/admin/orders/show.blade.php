@@ -388,17 +388,20 @@
                     </div>
                 </template>
 
-                <!-- Cross-Courier Breakdown (BD Courier API) -->
+                <!-- Cross-Courier Breakdown (Pathao, Steadfast & BD Courier) -->
                 <template x-if="report.courier_api && report.courier_api.success && report.courier_api.couriers && report.courier_api.couriers.length > 0">
                     <div class="space-y-1.5 pt-1">
                         <div class="flex items-center justify-between text-[10px] font-bold uppercase text-neutral-500">
-                            <span>BD Courier History</span>
+                            <span>Pathao &amp; Steadfast History</span>
                             <span x-show="report.courier_api.success_ratio !== null" class="text-neutral-900" x-text="report.courier_api.success_ratio + '% Success'"></span>
                         </div>
                         <div class="space-y-1 max-h-36 overflow-y-auto">
                             <template x-for="c in report.courier_api.couriers" :key="c.name">
                                 <div class="flex items-center justify-between px-2.5 py-1.5 bg-neutral-50 border border-neutral-200 rounded-xs text-[11px]">
-                                    <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                    <div>
+                                        <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                        <span x-show="c.rating" class="ml-1 px-1 py-0.5 text-[9px] font-bold uppercase bg-neutral-200 text-neutral-700 rounded-xs" x-text="c.rating"></span>
+                                    </div>
                                     <span class="font-mono text-neutral-600">
                                         <span class="text-green-700 font-bold" x-text="c.delivered + '✓'"></span> /
                                         <span class="text-red-600 font-bold" x-text="c.cancelled + '✕'"></span>
@@ -412,9 +415,9 @@
 
                 <template x-if="!report.courier_api || !report.courier_api.configured">
                     <p class="text-[10px] text-neutral-400">
-                        Checking Moutoshi store history. Add a BD Courier API key in
+                        Checking Moutoshi store history. Connect Pathao or Steadfast API keys in
                         <a href="{{ route('admin.settings.index') }}#fraud-section" class="underline text-neutral-600 hover:text-black">Settings</a>
-                        for cross-courier (Steadfast/Pathao/RedX) stats.
+                        for cross-courier (Pathao / Steadfast / RedX) stats.
                     </p>
                 </template>
 

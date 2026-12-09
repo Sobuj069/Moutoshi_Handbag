@@ -114,4 +114,56 @@ class FraudCheckerTest extends TestCase
         $response->assertSee('Edit Items / Price');
         $response->assertSee('Edit Info');
     }
+
+    public function test_direct_pathao_and_steadfast_fraud_check_apis_combine_cleanly(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        Http::fake([
+            'https://merchant.pathao.com/api/v1/login' => Http::response([
+                'access_token' => 'pathao_portal_jwt_token',
+            ], 200),
+            'https://merchant.pathao.com/api/v1/user/success' => Http::response([
+                'data' => [
+                    'customer' => [
+                        'total_delivery' => 12,
+                        'successful_delivery' => 11,
+                        'cancelled_delivery' => 1,
+                        'customer_rating' => 'excellent_customer',
+                    ],
+                ],
+            ], 200),
+            'https://portal.packzy.com/api/v1/fraud_check/01712345678' => Http::response([
+                'total_parcels' => 10,
+                'total_delivered' => 2,
+                'total_cancelled' => 8,
+            ], 200),
+        ]);
+
+        $resp = $this->actingAs($admin)->postJson('/admin/settings/test-fraud-checker', [
+            'pathao_client_email' => 'merchant@moutoshihandbag.shop',
+            'pathao_client_password' => 'secret_pass',
+            'pathao_fraud_check_enabled' => true,
+            'steadfast_api_key' => 'sf_api_key_123',
+            'steadfast_secret_key' => 'sf_secret_key_456',
+            'phone' => '01712345678',
+        ]);
+
+        $resp->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'phone' => '01712345678',
+                'risk_level' => 'high',
+            ]);
+
+        $this->assertTrue($resp->json('courier_api.success'));
+        $this->assertTrue($resp->json('api_saved'));
+        $this->assertCount(2, $resp->json('courier_api.couriers'));
+        $this->assertSame('Pathao', $resp->json('courier_api.couriers.0.name'));
+        $this->assertSame('Steadfast', $resp->json('courier_api.couriers.1.name'));
+        $this->assertSame(11, $resp->json('courier_api.couriers.0.delivered'));
+        $this->assertSame(8, $resp->json('courier_api.couriers.1.cancelled'));
+        $this->assertSame('sf_api_key_123', Setting::get('steadfast_api_key'));
+        $this->assertSame('sf_secret_key_456', Setting::get('steadfast_secret_key'));
+    }
 }

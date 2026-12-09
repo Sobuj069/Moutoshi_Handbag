@@ -424,11 +424,14 @@
 
                             <template x-if="fraudReport.courier_api && fraudReport.courier_api.success && fraudReport.courier_api.couriers && fraudReport.courier_api.couriers.length > 0">
                                 <div class="space-y-1.5">
-                                    <span class="block text-[10px] font-bold uppercase text-neutral-500">Cross-Courier Stats (BD Courier)</span>
+                                    <span class="block text-[10px] font-bold uppercase text-neutral-500">Pathao, Steadfast &amp; Courier Stats</span>
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="c in fraudReport.courier_api.couriers" :key="c.name">
                                             <div class="flex items-center justify-between px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-xs">
-                                                <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                                <div>
+                                                    <span class="font-bold text-neutral-800" x-text="c.name"></span>
+                                                    <span x-show="c.rating" class="ml-1.5 px-1.5 py-0.5 text-[9px] font-bold uppercase bg-neutral-200 text-neutral-700 rounded-xs" x-text="c.rating"></span>
+                                                </div>
                                                 <span class="font-mono">
                                                     <span class="text-green-700 font-bold" x-text="c.delivered + '✓'"></span> /
                                                     <span class="text-red-600 font-bold" x-text="c.cancelled + '✕'"></span>
@@ -438,6 +441,13 @@
                                         </template>
                                     </div>
                                 </div>
+                            </template>
+
+                            <template x-if="!fraudReport.courier_api || !fraudReport.courier_api.configured">
+                                <p class="text-[11px] text-neutral-500">
+                                    Checking Moutoshi store history. Connect <strong>Pathao</strong> &amp; <strong>Steadfast</strong> APIs in
+                                    <a href="{{ route('admin.settings.index') }}#fraud-section" class="underline font-semibold text-neutral-800">Admin → Settings</a> for courier-wide stats.
+                                </p>
                             </template>
 
                             <template x-if="fraudReport.flags && fraudReport.flags.length > 0">

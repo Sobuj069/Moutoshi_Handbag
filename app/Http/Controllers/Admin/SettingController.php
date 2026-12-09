@@ -62,8 +62,11 @@ class SettingController extends Controller
             'fb_webhook_verify_token',
             'fb_filter_mode',
             'fb_default_status',
-            // Fraud Checker Settings
+            // Fraud Checker Settings (Direct Steadfast, Pathao, FraudBD & BD Courier)
             'bdcourier_api_key',
+            'fraudbd_api_key',
+            'steadfast_api_key',
+            'steadfast_secret_key',
             // Gmail / SMTP & Brevo Email Verification Settings
             'mail_provider',
             'brevo_api_key',
@@ -118,6 +121,10 @@ class SettingController extends Controller
 
         if ($request->has('admin_alert_settings_present')) {
             Setting::set('admin_order_email_enabled', $request->boolean('admin_order_email_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('fraud_settings_present')) {
+            Setting::set('pathao_fraud_check_enabled', $request->boolean('pathao_fraud_check_enabled') ? '1' : '0');
         }
 
         if ($request->hasFile('logo_file')) {
@@ -221,13 +228,41 @@ class SettingController extends Controller
 
     public function testFraudChecker(Request $request, FraudCheckerService $fraudChecker)
     {
-        $apiKey = trim((string) $request->input('bdcourier_api_key', Setting::get('bdcourier_api_key', '')));
+        $bdCourierKey = trim((string) $request->input('bdcourier_api_key', Setting::get('bdcourier_api_key', '')));
+        $fraudBdKey = trim((string) $request->input('fraudbd_api_key', Setting::get('fraudbd_api_key', '')));
+        $steadfastKey = trim((string) $request->input('steadfast_api_key', Setting::get('steadfast_api_key', '')));
+        $steadfastSecret = trim((string) $request->input('steadfast_secret_key', Setting::get('steadfast_secret_key', '')));
+        $pathaoEmail = trim((string) $request->input('pathao_client_email', Setting::get('pathao_client_email', '')));
+        $pathaoPassword = trim((string) $request->input('pathao_client_password', Setting::get('pathao_client_password', '')));
+        $pathaoFraudEnabled = $request->has('pathao_fraud_check_enabled')
+            ? ($request->boolean('pathao_fraud_check_enabled') ? '1' : '0')
+            : (string) Setting::get('pathao_fraud_check_enabled', '1');
         $phone = trim((string) $request->input('phone', '01712345678'));
 
-        $report = $fraudChecker->check($phone, true, $apiKey);
+        $overrides = [
+            'bdcourier_api_key' => $bdCourierKey,
+            'fraudbd_api_key' => $fraudBdKey,
+            'steadfast_api_key' => $steadfastKey,
+            'steadfast_secret_key' => $steadfastSecret,
+            'pathao_client_email' => $pathaoEmail,
+            'pathao_client_password' => $pathaoPassword,
+            'pathao_fraud_check_enabled' => $pathaoFraudEnabled,
+        ];
 
-        if ($apiKey !== '' && ($report['courier_api']['success'] ?? false)) {
-            Setting::set('bdcourier_api_key', $apiKey);
+        $report = $fraudChecker->check($phone, true, $bdCourierKey, $overrides);
+
+        if ($report['courier_api']['success'] ?? false) {
+            if ($bdCourierKey !== '') {
+                Setting::set('bdcourier_api_key', $bdCourierKey);
+            }
+            if ($fraudBdKey !== '') {
+                Setting::set('fraudbd_api_key', $fraudBdKey);
+            }
+            if ($steadfastKey !== '' && $steadfastSecret !== '') {
+                Setting::set('steadfast_api_key', $steadfastKey);
+                Setting::set('steadfast_secret_key', $steadfastSecret);
+            }
+            Setting::set('pathao_fraud_check_enabled', $pathaoFraudEnabled);
             $report['api_saved'] = true;
         }
 

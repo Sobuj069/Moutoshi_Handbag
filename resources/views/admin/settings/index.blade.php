@@ -477,50 +477,119 @@
                 </div>
             </div>
 
-            <!-- 9. BD Courier Fraud Checker API -->
-            <div id="fraud-section" class="bg-amber-50/40 border border-amber-200 p-6 rounded-xs">
-                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-amber-200/80 mb-4 gap-2">
+            <!-- 9. Courier Fraud Checker (Direct Pathao + Steadfast + Optional BD Courier / FraudBD) -->
+            <div id="fraud-section" class="bg-amber-50/40 border border-amber-200 p-6 rounded-xs space-y-4">
+                <input type="hidden" name="fraud_settings_present" value="1">
+                @php
+                    $pathaoCredsReady = !empty($settings['pathao_client_email']) && !empty($settings['pathao_client_password']) && (($settings['pathao_fraud_check_enabled'] ?? '1') === '1');
+                    $steadfastReady = !empty($settings['steadfast_api_key']) && !empty($settings['steadfast_secret_key']);
+                    $fraudAnyActive = $pathaoCredsReady || $steadfastReady || !empty($settings['bdcourier_api_key']) || !empty($settings['fraudbd_api_key']);
+                @endphp
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center pb-3 border-b border-amber-200/80 gap-2">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 font-sans flex items-center gap-2">
                             <span>🛡️</span>
-                            9. BD COURIER FRAUD CHECKER (ফ্রড চেকার এপিআই)
+                            9. PATHAO &amp; STEADFAST FRAUD CHECKER API (কুরিয়ার ফ্রড চেকার)
                         </h3>
                         <p class="text-[11px] text-neutral-600 mt-0.5">
-                            Built-in store order history runs automatically. Optionally connect a BD Courier API key (`bdcourier.com`) for Pathao, Steadfast &amp; RedX cross-courier risk reports.
+                            সরাসরি <strong>Pathao Merchant</strong> ও <strong>Steadfast Official API</strong> (এবং চাইলে BD Courier / FraudBD) ব্যবহার করে কাস্টমারের ডেলিভারি ও ক্যান্সেল হিস্ট্রি চেক করুন।
                         </p>
                     </div>
-                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ !empty($settings['bdcourier_api_key']) ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-neutral-100 text-neutral-700 border border-neutral-200' }}">
-                        {{ !empty($settings['bdcourier_api_key']) ? '✓ API Connected' : 'Local Mode Active' }}
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-xs {{ $fraudAnyActive ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-neutral-100 text-neutral-700 border border-neutral-200' }}">
+                        {{ $fraudAnyActive ? '✓ Courier Fraud Check Ready' : 'Local Mode Only' }}
                     </span>
                 </div>
 
-                <div class="space-y-4">
+                <!-- Direct Pathao + Direct Steadfast -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-white border border-amber-200/80 rounded-xs space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-red-600"></span>
+                                Pathao Direct Check
+                            </span>
+                            <label class="flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
+                                <input type="checkbox" name="pathao_fraud_check_enabled" id="pathao_fraud_enabled_input" value="1"
+                                       {{ ($settings['pathao_fraud_check_enabled'] ?? '1') === '1' ? 'checked' : '' }} class="w-4 h-4">
+                                <span>Enable Pathao Check</span>
+                            </label>
+                        </div>
+                        <p class="text-[11px] text-neutral-600 leading-relaxed">
+                            উপরের <strong>Section 5 (Pathao Courier API)</strong>-এ দেওয়া আপনার Pathao Merchant Email &amp; Password দিয়েই সরাসরি <code>merchant.pathao.com</code> থেকে কাস্টমারের Pathao সাকসেস রেট চেক করে (আলাদা চাবি লাগবে না)।
+                        </p>
+                        <div class="text-[11px] font-semibold {{ $pathaoCredsReady ? 'text-emerald-700' : 'text-amber-700' }}">
+                            {{ $pathaoCredsReady ? '✓ Using Section 5 Pathao Merchant Credentials' : '⚠ Section 5-এ Pathao Email ও Password দিন' }}
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-white border border-amber-200/80 rounded-xs space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                                Steadfast Direct Fraud API (Free)
+                            </span>
+                            @if($steadfastReady)
+                                <span class="text-[10px] font-bold text-emerald-700">✓ Connected</span>
+                            @endif
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-neutral-700 mb-1">Steadfast API Key</label>
+                            <input type="text" name="steadfast_api_key" id="steadfast_api_key_input" value="{{ $settings['steadfast_api_key'] ?? '' }}"
+                                   autocomplete="off" placeholder="From Steadfast → Dashboard → API"
+                                   class="w-full text-xs px-3 py-2 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-neutral-700 mb-1">Steadfast Secret Key</label>
+                            <div class="relative">
+                                <input type="password" name="steadfast_secret_key" id="steadfast_secret_key_input" value="{{ $settings['steadfast_secret_key'] ?? '' }}"
+                                       autocomplete="new-password" placeholder="Steadfast Secret-Key"
+                                       class="w-full text-xs pl-3 pr-9 py-2 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                                <button type="button" onclick="toggleFieldVisibility('steadfast_secret_key_input')"
+                                        class="absolute inset-y-0 right-0 px-2.5 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Optional Multi-Courier Aggregators -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                            BD Courier Bearer API Key (Optional)
+                            FraudBD API Key <span class="text-neutral-400 font-normal normal-case">(Optional — fraudbd.com)</span>
+                        </label>
+                        <div class="relative">
+                            <input type="password" name="fraudbd_api_key" id="fraudbd_api_key_input" value="{{ $settings['fraudbd_api_key'] ?? '' }}"
+                                   autocomplete="new-password" placeholder="Optional fraudbd.com API key..."
+                                   class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
+                            <button type="button" onclick="toggleFieldVisibility('fraudbd_api_key_input')"
+                                    class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
+                            BD Courier Bearer Key <span class="text-neutral-400 font-normal normal-case">(Optional — bdcourier.com)</span>
                         </label>
                         <div class="relative">
                             <input type="password" name="bdcourier_api_key" id="bdcourier_api_key_input" value="{{ $settings['bdcourier_api_key'] ?? '' }}"
-                                   autocomplete="new-password"
-                                   placeholder="Paste your bdcourier.com API key here..."
+                                   autocomplete="new-password" placeholder="Optional bdcourier.com Bearer key..."
                                    class="w-full text-xs pl-3.5 pr-10 py-2.5 border border-neutral-300 bg-white focus:outline-none focus:border-black font-mono">
                             <button type="button" onclick="toggleFieldVisibility('bdcourier_api_key_input')"
                                     class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-black text-[11px] font-bold cursor-pointer">👁</button>
                         </div>
                     </div>
-
-                    <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-200/80">
-                        <input type="text" id="fraud_test_phone_input" value="01712345678" placeholder="Test phone: 01XXXXXXXXX"
-                               class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs font-mono w-44">
-                        <button type="button" id="btnTestFraudChecker"
-                                class="px-4 py-2 bg-neutral-800 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
-                            🛡️ Test Fraud Checker
-                        </button>
-                        <span id="testFraudStatus" class="text-xs font-medium text-neutral-600"></span>
-                    </div>
-
-                    <div id="testFraudResult" class="hidden p-3 text-xs rounded-xs border"></div>
                 </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-200/80">
+                    <input type="text" id="fraud_test_phone_input" value="01712345678" placeholder="Test phone: 01XXXXXXXXX"
+                           class="text-xs px-3 py-2 border border-neutral-300 bg-white rounded-xs font-mono w-44">
+                    <button type="button" id="btnTestFraudChecker"
+                            class="px-4 py-2 bg-neutral-800 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xs cursor-pointer">
+                        🛡️ Test Pathao &amp; Steadfast Fraud Checker
+                    </button>
+                    <span id="testFraudStatus" class="text-xs font-medium text-neutral-600"></span>
+                </div>
+
+                <div id="testFraudResult" class="hidden p-3 text-xs rounded-xs border"></div>
             </div>
 
             <!-- 9. Gmail SMTP Configuration for Customer OTP Verification -->
@@ -1235,7 +1304,13 @@
                     'X-CSRF-TOKEN': '{{ csrf_token() }}'
                 },
                 body: JSON.stringify({
-                    bdcourier_api_key: document.getElementById('bdcourier_api_key_input').value,
+                    bdcourier_api_key: document.getElementById('bdcourier_api_key_input')?.value,
+                    fraudbd_api_key: document.getElementById('fraudbd_api_key_input')?.value,
+                    steadfast_api_key: document.getElementById('steadfast_api_key_input')?.value,
+                    steadfast_secret_key: document.getElementById('steadfast_secret_key_input')?.value,
+                    pathao_client_email: document.getElementById('pathao_email_input')?.value,
+                    pathao_client_password: document.getElementById('pathao_password_input')?.value,
+                    pathao_fraud_check_enabled: document.getElementById('pathao_fraud_enabled_input')?.checked ? 1 : 0,
                     phone: document.getElementById('fraud_test_phone_input').value,
                 })
             })
@@ -1245,8 +1320,17 @@
                 resultEl.classList.remove('hidden');
                 statusEl.innerText = data.success ? ('✓ ' + data.risk_label) : '✕ Failed';
                 resultEl.className = 'p-3 text-xs rounded-xs border ' + (data.success ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800');
-                const extMsg = data.courier_api?.message ? `<br><span class="text-[11px]">API: ${data.courier_api.message}</span>` : '';
-                resultEl.innerHTML = `<strong>${data.phone}: ${data.risk_label}</strong> — ${data.message}${extMsg}`;
+                let couriersHtml = '';
+                if (data.courier_api?.couriers?.length) {
+                    couriersHtml = '<div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + data.courier_api.couriers.map(c =>
+                        `<div class="px-2.5 py-1.5 bg-white border border-neutral-200 rounded-xs flex items-center justify-between">
+                            <strong>${c.name}</strong>
+                            <span class="font-mono">${c.delivered}✓ / ${c.cancelled}✕ (${c.ratio}%)</span>
+                        </div>`
+                    ).join('') + '</div>';
+                }
+                const extMsg = data.courier_api?.message ? `<br><span class="text-[11px]">${data.courier_api.message}</span>` : '';
+                resultEl.innerHTML = `<strong>${data.phone}: ${data.risk_label}</strong> — ${data.message}${extMsg}${couriersHtml}`;
             })
             .catch(err => {
                 btn.disabled = false;

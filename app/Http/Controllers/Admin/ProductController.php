@@ -59,8 +59,9 @@ class ProductController extends Controller
         $products = $query->paginate(15)->withQueryString();
         $barcodePrefix = (string) Setting::get('barcode_prefix', '8801');
         $barcodeBrandLabel = (string) Setting::get('barcode_brand_label', 'MOUTOSHI HANDBAG');
+        $barcodeDesign = BarcodeService::getDesignConfig();
 
-        return view('admin.products.index', compact('products', 'counts', 'categories', 'barcodePrefix', 'barcodeBrandLabel'));
+        return view('admin.products.index', compact('products', 'counts', 'categories', 'barcodePrefix', 'barcodeBrandLabel', 'barcodeDesign'));
     }
 
     public function create()
@@ -474,16 +475,48 @@ class ProductController extends Controller
         $products = $query->get();
         $layout = $request->query('layout') === 'a4' ? 'a4' : 'thermal';
         $copies = max(1, min(50, (int) $request->query('copies', 1)));
-        $showPrice = $request->query('price', '1') !== '0';
-        $brandLabel = trim((string) $request->query('brand', Setting::get('barcode_brand_label', 'MOUTOSHI HANDBAG'))) ?: 'MOUTOSHI HANDBAG';
+
+        $savedDesign = BarcodeService::getDesignConfig();
+        $design = [
+            'width_mm' => $request->filled('width_mm') ? max(25, min(110, (int) $request->query('width_mm'))) : $savedDesign['width_mm'],
+            'height_mm' => $request->filled('height_mm') ? max(15, min(160, (int) $request->query('height_mm'))) : $savedDesign['height_mm'],
+            'bar_height' => $request->filled('bar_height') ? max(16, min(90, (int) $request->query('bar_height'))) : $savedDesign['bar_height'],
+            'bar_width' => $request->filled('bar_width') ? round(max(0.8, min(3.0, (float) $request->query('bar_width'))), 2) : $savedDesign['bar_width'],
+            'padding_mm' => $request->filled('padding_mm') ? max(1, min(12, (int) $request->query('padding_mm'))) : $savedDesign['padding_mm'],
+            'font_family' => $request->filled('font_family') ? (string) $request->query('font_family') : $savedDesign['font_family'],
+            'brand_text' => $request->filled('brand') ? trim((string) $request->query('brand')) : $savedDesign['brand_text'],
+            'brand_size' => $request->filled('brand_size') ? max(6, min(18, (int) $request->query('brand_size'))) : $savedDesign['brand_size'],
+            'title_size' => $request->filled('title_size') ? max(7, min(20, (int) $request->query('title_size'))) : $savedDesign['title_size'],
+            'code_size' => $request->filled('code_size') ? max(7, min(22, (int) $request->query('code_size'))) : $savedDesign['code_size'],
+            'code_spacing' => $request->filled('code_spacing') ? round(max(0, min(6, (float) $request->query('code_spacing'))), 1) : $savedDesign['code_spacing'],
+            'border_style' => $request->filled('border_style') ? (string) $request->query('border_style') : $savedDesign['border_style'],
+            'text_align' => $request->filled('text_align') ? (string) $request->query('text_align') : $savedDesign['text_align'],
+            'show_brand' => $request->has('show_brand') ? $request->boolean('show_brand') : (bool) $savedDesign['show_brand'],
+            'show_title' => $request->has('show_title') ? $request->boolean('show_title') : (bool) $savedDesign['show_title'],
+            'show_code' => $request->has('show_code') ? $request->boolean('show_code') : (bool) $savedDesign['show_code'],
+            'show_sku' => $request->has('show_sku') ? $request->boolean('show_sku') : (bool) $savedDesign['show_sku'],
+            'show_price' => $request->has('price') ? ($request->query('price', '1') !== '0') : (bool) $savedDesign['show_price'],
+        ];
+
+        $showPrice = (bool) $design['show_price'];
+        $brandLabel = $design['brand_text'];
         $customCode = trim((string) $request->query('custom_code', ''));
         $customTitle = trim((string) $request->query('custom_title', ''));
 
-        return view('admin.products.barcodes', compact('products', 'layout', 'copies', 'showPrice', 'brandLabel', 'customCode', 'customTitle'));
+        return view('admin.products.barcodes', compact(
+            'products',
+            'layout',
+            'copies',
+            'showPrice',
+            'brandLabel',
+            'customCode',
+            'customTitle',
+            'design'
+        ));
     }
 
     /**
-     * Render a live Code 128B SVG preview for any custom barcode string.
+     * Render a live Code 128B SVG preview for any custom barcode string & dimensions.
      */
     public function barcodePreview(Request $request, BarcodeService $barcodeService)
     {
@@ -492,14 +525,17 @@ class ProductController extends Controller
             return response()->json(['svg' => '', 'code' => '']);
         }
 
+        $barHeight = max(16, min(90, (int) $request->query('bar_height', 38)));
+        $barWidth = round(max(0.8, min(3.0, (float) $request->query('bar_width', 1.5))), 2);
+
         return response()->json([
             'code' => $code,
-            'svg' => $barcodeService->renderSvg($code, 38, 1.5, false),
+            'svg' => $barcodeService->renderSvg($code, $barHeight, $barWidth, false),
         ]);
     }
 
     /**
-     * Update a product's custom barcode directly from the Admin Products table.
+     * Update a product's custom barcode (plus optional A-to-Z design style) directly from the Admin Products modal.
      */
     public function updateBarcode(Request $request, Product $product, BarcodeService $barcodeService)
     {
@@ -519,12 +555,17 @@ class ProductController extends Controller
             'barcode' => $validated['barcode'],
         ]);
 
+        $savedDesign = is_array($request->input('design'))
+            ? BarcodeService::saveDesignConfig($request->input('design'))
+            : BarcodeService::getDesignConfig();
+
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'barcode' => $product->barcode,
                 'svg' => $barcodeService->renderSvg($product->barcode, 30, 1.35, false),
-                'message' => "Barcode updated to {$product->barcode}.",
+                'design' => $savedDesign,
+                'message' => "Barcode & design saved ({$product->barcode}).",
             ]);
         }
 

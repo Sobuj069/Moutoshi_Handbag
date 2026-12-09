@@ -11,6 +11,8 @@
             $productActionRows[$prodItem->id] = [
                 'id' => $prodItem->id,
                 'title' => $prodItem->title,
+                'sku' => $prodItem->sku ?: '',
+                'price_formatted' => '৳'.number_format((float) $prodItem->price, 0),
                 'barcode' => $prodItem->resolved_barcode,
                 'auto_barcode' => \App\Services\BarcodeService::formatProductCode($prodItem->id),
                 'barcode_svg' => $prodItem->barcode_svg,
@@ -35,13 +37,63 @@
         productMenu: { open: false, productId: null, style: '' },
         productActionRows: @js($productActionRows),
 
-        // Inline Edit Product Barcode Modal
+        // Inline Edit Product Barcode & A-to-Z Visual Designer Modal
         barcodeModalOpen: false,
         barcodeSettingsOpen: false,
         barcodeSaving: false,
         barcodeError: '',
         barcodePreviewSvg: '',
-        barcodeForm: { id: null, title: '', barcode: '', auto_barcode: '', update_url: '', print_url: '' },
+        barcodeForm: { id: null, title: '', sku: '', price_formatted: '', barcode: '', auto_barcode: '', update_url: '', print_url: '' },
+        barcodeDesign: @js($barcodeDesign),
+        fontStacks: {
+            mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            sans: '\'Inter\', \'Helvetica Neue\', Arial, sans-serif',
+            serif: '\'Georgia\', \'Times New Roman\', serif',
+            modern: '\'Jost\', \'Futura\', \'Segoe UI\', sans-serif',
+            condensed: '\'Arial Narrow\', \'Roboto Condensed\', \'Helvetica Neue\', sans-serif'
+        },
+        get previewFontStack() {
+            return this.fontStacks[this.barcodeDesign.font_family] || this.fontStacks.mono;
+        },
+        get livePrintUrl() {
+            if (!this.barcodeForm.print_url) return '#';
+            const params = new URLSearchParams({
+                ids: String(this.barcodeForm.id || ''),
+                custom_code: this.barcodeForm.barcode || '',
+                custom_title: this.barcodeForm.title || '',
+                brand: this.barcodeDesign.brand_text || 'MOUTOSHI HANDBAG',
+                width_mm: String(this.barcodeDesign.width_mm),
+                height_mm: String(this.barcodeDesign.height_mm),
+                bar_height: String(this.barcodeDesign.bar_height),
+                bar_width: String(this.barcodeDesign.bar_width),
+                padding_mm: String(this.barcodeDesign.padding_mm),
+                font_family: this.barcodeDesign.font_family,
+                brand_size: String(this.barcodeDesign.brand_size),
+                title_size: String(this.barcodeDesign.title_size),
+                code_size: String(this.barcodeDesign.code_size),
+                code_spacing: String(this.barcodeDesign.code_spacing),
+                border_style: this.barcodeDesign.border_style,
+                text_align: this.barcodeDesign.text_align,
+                show_brand: this.barcodeDesign.show_brand ? '1' : '0',
+                show_title: this.barcodeDesign.show_title ? '1' : '0',
+                show_code: this.barcodeDesign.show_code ? '1' : '0',
+                show_sku: this.barcodeDesign.show_sku ? '1' : '0',
+                price: this.barcodeDesign.show_price ? '1' : '0',
+            });
+            return '{{ route("admin.products.barcodes") }}?' + params.toString();
+        },
+        applyBarcodePreset(preset) {
+            if (preset === 'small') {
+                Object.assign(this.barcodeDesign, { width_mm: 38, height_mm: 25, bar_height: 24, bar_width: 1.15, padding_mm: 2, brand_size: 7, title_size: 8, code_size: 8 });
+            } else if (preset === 'standard') {
+                Object.assign(this.barcodeDesign, { width_mm: 50, height_mm: 30, bar_height: 32, bar_width: 1.35, padding_mm: 3, brand_size: 8, title_size: 10, code_size: 10 });
+            } else if (preset === 'medium') {
+                Object.assign(this.barcodeDesign, { width_mm: 60, height_mm: 40, bar_height: 42, bar_width: 1.6, padding_mm: 4, brand_size: 10, title_size: 12, code_size: 12 });
+            } else if (preset === 'large') {
+                Object.assign(this.barcodeDesign, { width_mm: 75, height_mm: 50, bar_height: 54, bar_width: 1.9, padding_mm: 5, brand_size: 11, title_size: 14, code_size: 14 });
+            }
+            this.refreshBarcodePreview();
+        },
         openBarcodeEdit(prod) {
             if (!prod) return;
             this.closeProductMenu();
@@ -49,6 +101,8 @@
             this.barcodeForm = {
                 id: prod.id,
                 title: prod.title || '',
+                sku: prod.sku || '',
+                price_formatted: prod.price_formatted || '',
                 barcode: prod.barcode || '',
                 auto_barcode: prod.auto_barcode || '',
                 update_url: prod.barcode_update_url || '',
@@ -64,7 +118,12 @@
                 this.barcodePreviewSvg = '';
                 return;
             }
-            fetch('{{ route("admin.products.barcode-preview") }}?code=' + encodeURIComponent(code), {
+            const qs = new URLSearchParams({
+                code,
+                bar_height: String(this.barcodeDesign.bar_height || 32),
+                bar_width: String(this.barcodeDesign.bar_width || 1.35),
+            });
+            fetch('{{ route("admin.products.barcode-preview") }}?' + qs.toString(), {
                 headers: { 'Accept': 'application/json' }
             })
             .then(r => r.json())
@@ -91,7 +150,10 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': '{{ csrf_token() }}'
                 },
-                body: JSON.stringify({ barcode: this.barcodeForm.barcode })
+                body: JSON.stringify({
+                    barcode: this.barcodeForm.barcode,
+                    design: this.barcodeDesign
+                })
             })
             .then(async res => {
                 const data = await res.json();
@@ -102,6 +164,9 @@
             })
             .then(data => {
                 this.barcodeSaving = false;
+                if (data.design) {
+                    this.barcodeDesign = data.design;
+                }
                 if (this.productActionRows[this.barcodeForm.id]) {
                     this.productActionRows[this.barcodeForm.id].barcode = data.barcode;
                     this.productActionRows[this.barcodeForm.id].barcode_svg = data.svg;
@@ -753,52 +818,269 @@
             </div>
         </div>
 
-        <!-- Edit Product Barcode Modal -->
-        <div x-show="barcodeModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div @click.away="barcodeModalOpen = false" class="bg-white w-full max-w-md rounded-lg shadow-2xl border border-neutral-200 overflow-hidden text-xs">
-                <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+        <!-- Edit Product Barcode & A-to-Z Visual Studio Modal -->
+        <div x-show="barcodeModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs">
+            <div @click.away="barcodeModalOpen = false" class="bg-white w-full max-w-4xl rounded-lg shadow-2xl border border-neutral-200 max-h-[92vh] flex flex-col overflow-hidden text-xs">
+                <div class="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between shrink-0">
                     <div>
-                        <h3 class="text-sm font-semibold text-neutral-900">Edit Product Barcode</h3>
-                        <p class="text-[11px] text-neutral-500 mt-0.5 truncate max-w-xs" x-text="barcodeForm.title"></p>
+                        <h3 class="text-sm font-semibold text-neutral-900">Edit Barcode &amp; Label Studio (A to Z)</h3>
+                        <p class="text-[11px] text-neutral-500 mt-0.5 truncate max-w-md" x-text="barcodeForm.title"></p>
                     </div>
                     <button type="button" @click="barcodeModalOpen = false" class="text-neutral-400 hover:text-black text-lg cursor-pointer">✕</button>
                 </div>
 
-                <form @submit.prevent="saveProductBarcode()" class="p-5 space-y-4">
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="font-semibold text-neutral-700">Barcode Value <span class="text-red-500">*</span></label>
-                            <button type="button" @click="resetToAutoBarcode()"
-                                    class="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer">
-                                Reset to Auto (<span x-text="barcodeForm.auto_barcode"></span>)
-                            </button>
+                <form @submit.prevent="saveProductBarcode()" class="flex-1 overflow-y-auto">
+                    <div class="grid grid-cols-1 lg:grid-cols-12">
+                        <!-- Left Pane: 1:1 Live Visual Sticker Preview -->
+                        <div class="lg:col-span-5 bg-neutral-100 p-5 border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col items-center justify-between gap-4">
+                            <div class="w-full flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Live Sticker Preview</span>
+                                <span class="px-2 py-0.5 bg-white border border-neutral-300 rounded-sm font-mono text-[10px] text-neutral-700"
+                                      x-text="barcodeDesign.width_mm + '×' + barcodeDesign.height_mm + ' mm'"></span>
+                            </div>
+
+                            <!-- Real-Scale Preview Card -->
+                            <div class="w-full flex items-center justify-center py-4 overflow-x-auto">
+                                <div class="bg-white shadow-md transition-all flex flex-col justify-center"
+                                     :style="{
+                                         width: (barcodeDesign.width_mm * 4.2) + 'px',
+                                         minHeight: (barcodeDesign.height_mm * 4.2) + 'px',
+                                         padding: (barcodeDesign.padding_mm * 3.5) + 'px',
+                                         fontFamily: previewFontStack,
+                                         textAlign: barcodeDesign.text_align,
+                                         border: barcodeDesign.border_style === 'none'
+                                             ? '1px dotted #e5e7eb'
+                                             : (barcodeDesign.border_style === 'dashed' ? '1.5px dashed #111111' : '1.5px solid #111111')
+                                     }">
+                                    <div x-show="barcodeDesign.show_brand"
+                                         class="font-bold uppercase tracking-wider text-neutral-600 truncate"
+                                         :style="{ fontSize: barcodeDesign.brand_size + 'px', lineHeight: 1.2 }"
+                                         x-text="barcodeDesign.brand_text || 'MOUTOSHI HANDBAG'"></div>
+
+                                    <div x-show="barcodeDesign.show_title"
+                                         class="font-bold text-neutral-900 truncate mt-0.5"
+                                         :style="{ fontSize: barcodeDesign.title_size + 'px', lineHeight: 1.2 }"
+                                         x-text="barcodeForm.title || 'Product Title'"></div>
+
+                                    <div class="my-1 flex justify-center w-full overflow-hidden" x-html="barcodePreviewSvg"></div>
+
+                                    <div x-show="barcodeDesign.show_code"
+                                         class="font-bold text-neutral-950 truncate"
+                                         :style="{
+                                             fontSize: barcodeDesign.code_size + 'px',
+                                             letterSpacing: barcodeDesign.code_spacing + 'px',
+                                             lineHeight: 1.2
+                                         }"
+                                         x-text="barcodeForm.barcode || '—'"></div>
+
+                                    <div x-show="barcodeDesign.show_sku || barcodeDesign.show_price"
+                                         class="flex items-center justify-between gap-2 mt-1 text-[9.5px] font-bold text-neutral-800">
+                                        <span x-show="barcodeDesign.show_sku" x-text="barcodeForm.sku || 'SKU'"></span>
+                                        <span x-show="!barcodeDesign.show_sku"></span>
+                                        <span x-show="barcodeDesign.show_price" x-text="barcodeForm.price_formatted"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Quick Size Presets -->
+                            <div class="w-full space-y-1.5">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Quick Size Presets</span>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" @click="applyBarcodePreset('small')"
+                                            class="px-2.5 py-1.5 bg-white border border-neutral-300 hover:border-black rounded-xs text-[11px] font-semibold cursor-pointer">
+                                        Small (38×25mm)
+                                    </button>
+                                    <button type="button" @click="applyBarcodePreset('standard')"
+                                            class="px-2.5 py-1.5 bg-white border border-neutral-300 hover:border-black rounded-xs text-[11px] font-semibold cursor-pointer">
+                                        Standard (50×30mm)
+                                    </button>
+                                    <button type="button" @click="applyBarcodePreset('medium')"
+                                            class="px-2.5 py-1.5 bg-white border border-neutral-300 hover:border-black rounded-xs text-[11px] font-semibold cursor-pointer">
+                                        Medium (60×40mm)
+                                    </button>
+                                    <button type="button" @click="applyBarcodePreset('large')"
+                                            class="px-2.5 py-1.5 bg-white border border-neutral-300 hover:border-black rounded-xs text-[11px] font-semibold cursor-pointer">
+                                        Large Tag (75×50mm)
+                                    </button>
+                                </div>
+                            </div>
                         </div>
-                        <input type="text"
-                               x-model="barcodeForm.barcode"
-                               @input.debounce.150ms="refreshBarcodePreview()"
-                               required
-                               maxlength="64"
-                               placeholder="e.g. MHB-101 or 8801000001"
-                               class="w-full px-3.5 py-2.5 border border-neutral-300 rounded-md font-mono text-sm font-semibold focus:outline-none focus:border-black">
-                        <p class="text-[11px] text-neutral-400 mt-1">Supports letters, numbers &amp; hyphens (Code 128B scanner-ready).</p>
+
+                        <!-- Right Pane: Full A-to-Z Edit Controls -->
+                        <div class="lg:col-span-7 p-5 space-y-4">
+                            <!-- 1. Barcode Code & Brand Header -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="font-semibold text-neutral-700">Barcode Value *</label>
+                                        <button type="button" @click="resetToAutoBarcode()"
+                                                class="text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer">
+                                            Reset Auto
+                                        </button>
+                                    </div>
+                                    <input type="text"
+                                           x-model="barcodeForm.barcode"
+                                           @input.debounce.150ms="refreshBarcodePreview()"
+                                           required maxlength="64"
+                                           placeholder="e.g. MHB-101"
+                                           class="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono font-semibold focus:outline-none focus:border-black">
+                                </div>
+
+                                <div>
+                                    <label class="block font-semibold text-neutral-700 mb-1">Sticker Brand Header</label>
+                                    <input type="text"
+                                           x-model="barcodeDesign.brand_text"
+                                           maxlength="60"
+                                           placeholder="MOUTOSHI HANDBAG"
+                                           class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:border-black">
+                                </div>
+                            </div>
+
+                            <!-- 2. Sticker Structure & Barcode Bar Size Controls -->
+                            <div class="p-3.5 bg-neutral-50 border border-neutral-200 rounded-md space-y-3">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">1. Structure &amp; Bar Size (ছোট / বড় সাইজ)</span>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Width</span>
+                                            <span class="font-mono" x-text="barcodeDesign.width_mm + 'mm'"></span>
+                                        </label>
+                                        <input type="range" min="25" max="110" step="1" x-model.number="barcodeDesign.width_mm" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Height</span>
+                                            <span class="font-mono" x-text="barcodeDesign.height_mm + 'mm'"></span>
+                                        </label>
+                                        <input type="range" min="15" max="100" step="1" x-model.number="barcodeDesign.height_mm" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Bar Height</span>
+                                            <span class="font-mono" x-text="barcodeDesign.bar_height + 'px'"></span>
+                                        </label>
+                                        <input type="range" min="16" max="80" step="2" x-model.number="barcodeDesign.bar_height" @change="refreshBarcodePreview()" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Bar Width</span>
+                                            <span class="font-mono" x-text="barcodeDesign.bar_width + 'x'"></span>
+                                        </label>
+                                        <input type="range" min="0.8" max="2.6" step="0.05" x-model.number="barcodeDesign.bar_width" @change="refreshBarcodePreview()" class="w-full accent-neutral-900">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-3 pt-1">
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Padding</span>
+                                            <span class="font-mono" x-text="barcodeDesign.padding_mm + 'mm'"></span>
+                                        </label>
+                                        <input type="range" min="1" max="10" step="1" x-model.number="barcodeDesign.padding_mm" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-medium text-neutral-700 mb-1">Border Style</label>
+                                        <select x-model="barcodeDesign.border_style" class="w-full px-2 py-1.5 border border-neutral-300 rounded-xs bg-white">
+                                            <option value="solid">Solid Line</option>
+                                            <option value="dashed">Dashed Cut Line</option>
+                                            <option value="none">No Border</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-medium text-neutral-700 mb-1">Text Align</label>
+                                        <select x-model="barcodeDesign.text_align" class="w-full px-2 py-1.5 border border-neutral-300 rounded-xs bg-white">
+                                            <option value="center">Center</option>
+                                            <option value="left">Left</option>
+                                            <option value="right">Right</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3. Text Font & Text Sizes -->
+                            <div class="p-3.5 bg-neutral-50 border border-neutral-200 rounded-md space-y-3">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">2. Typography, Font Select &amp; Text Size</span>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-medium text-neutral-700 mb-1">Font Style Select</label>
+                                        <select x-model="barcodeDesign.font_family" class="w-full px-2.5 py-2 border border-neutral-300 rounded-xs bg-white font-medium">
+                                            <option value="mono">Monospace (Classic Barcode Font)</option>
+                                            <option value="sans">Clean Sans (Inter / Modern)</option>
+                                            <option value="serif">Editorial Serif (Luxury Tag)</option>
+                                            <option value="modern">Jost Geometric (Brand Style)</option>
+                                            <option value="condensed">Bold Condensed (Compact POS)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Code Letter Spacing</span>
+                                            <span class="font-mono" x-text="barcodeDesign.code_spacing + 'px'"></span>
+                                        </label>
+                                        <input type="range" min="0" max="6" step="0.5" x-model.number="barcodeDesign.code_spacing" class="w-full accent-neutral-900 mt-1.5">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Brand Size</span>
+                                            <span class="font-mono" x-text="barcodeDesign.brand_size + 'px'"></span>
+                                        </label>
+                                        <input type="range" min="6" max="16" step="1" x-model.number="barcodeDesign.brand_size" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Title Size</span>
+                                            <span class="font-mono" x-text="barcodeDesign.title_size + 'px'"></span>
+                                        </label>
+                                        <input type="range" min="7" max="18" step="1" x-model.number="barcodeDesign.title_size" class="w-full accent-neutral-900">
+                                    </div>
+                                    <div>
+                                        <label class="flex justify-between text-[11px] font-medium text-neutral-700 mb-1">
+                                            <span>Code Size</span>
+                                            <span class="font-mono" x-text="barcodeDesign.code_size + 'px'"></span>
+                                        </label>
+                                        <input type="range" min="7" max="20" step="1" x-model.number="barcodeDesign.code_size" class="w-full accent-neutral-900">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 4. Visibility Toggles -->
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 p-3 bg-white border border-neutral-200 rounded-md text-[11px] font-semibold text-neutral-700">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" x-model="barcodeDesign.show_brand" class="w-3.5 h-3.5">
+                                    <span>Brand</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" x-model="barcodeDesign.show_title" class="w-3.5 h-3.5">
+                                    <span>Product Title</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" x-model="barcodeDesign.show_code" class="w-3.5 h-3.5">
+                                    <span>Barcode Number</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" x-model="barcodeDesign.show_sku" class="w-3.5 h-3.5">
+                                    <span>SKU</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" x-model="barcodeDesign.show_price" class="w-3.5 h-3.5">
+                                    <span>Price (৳)</span>
+                                </label>
+                            </div>
+
+                            <div x-show="barcodeError" x-cloak class="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-md text-xs" x-text="barcodeError"></div>
+                        </div>
                     </div>
 
-                    <div class="p-4 bg-neutral-50 border border-neutral-200 rounded-md flex flex-col items-center justify-center gap-1.5">
-                        <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Live Scannable Barcode Preview</span>
-                        <div class="bg-white border border-neutral-200 px-3 py-2 rounded-xs min-h-[54px] flex items-center justify-center" x-html="barcodePreviewSvg"></div>
-                        <span class="font-mono text-xs font-bold tracking-wider text-neutral-900" x-text="barcodeForm.barcode || '—'"></span>
-                    </div>
-
-                    <div x-show="barcodeError" x-cloak class="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-md text-xs" x-text="barcodeError"></div>
-
-                    <div class="pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
-                        <a :href="barcodeForm.print_url" target="_blank" class="text-xs font-semibold text-emerald-700 hover:underline">
-                            🖨️ Print Sticker ↗
+                    <div class="px-5 py-3.5 bg-neutral-50 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                        <a :href="livePrintUrl" target="_blank" class="px-3.5 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 rounded-md text-xs font-semibold transition">
+                            🖨️ Print With This Design ↗
                         </a>
                         <div class="flex items-center gap-2">
-                            <button type="button" @click="barcodeModalOpen = false" class="px-4 py-2 border border-neutral-300 rounded-md font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer">Cancel</button>
+                            <button type="button" @click="barcodeModalOpen = false" class="px-4 py-2 border border-neutral-300 bg-white rounded-md font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer">Cancel</button>
                             <button type="submit" :disabled="barcodeSaving" class="px-5 py-2 bg-neutral-900 hover:bg-black text-white font-semibold rounded-md cursor-pointer">
-                                <span x-text="barcodeSaving ? 'Saving...' : 'Save Barcode'"></span>
+                                <span x-text="barcodeSaving ? 'Saving...' : 'Save Barcode & Design'"></span>
                             </button>
                         </div>
                     </div>

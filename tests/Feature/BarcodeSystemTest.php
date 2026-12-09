@@ -272,5 +272,51 @@ class BarcodeSystemTest extends TestCase
             ->assertSee('MOUTOSHI LUXURY BAGS')
             ->assertSee('VIP-BAG-999')
             ->assertSee('Signature Eid Tote');
+
+        // 6. Full A-to-Z visual design settings persist & apply on sticker print page
+        $this->actingAs($admin)
+            ->patchJson(route('admin.products.update-barcode', $first->id), [
+                'barcode' => 'VIP-DESIGN-01',
+                'design' => [
+                    'width_mm' => 60,
+                    'height_mm' => 40,
+                    'bar_height' => 44,
+                    'bar_width' => 1.75,
+                    'padding_mm' => 5,
+                    'font_family' => 'serif',
+                    'brand_text' => 'MOUTOSHI ATELIER',
+                    'brand_size' => 11,
+                    'title_size' => 13,
+                    'code_size' => 14,
+                    'code_spacing' => 2.5,
+                    'border_style' => 'dashed',
+                    'text_align' => 'left',
+                    'show_brand' => true,
+                    'show_title' => true,
+                    'show_code' => true,
+                    'show_sku' => false,
+                    'show_price' => true,
+                ],
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'barcode' => 'VIP-DESIGN-01',
+                'design' => [
+                    'width_mm' => 60,
+                    'height_mm' => 40,
+                    'font_family' => 'serif',
+                    'border_style' => 'dashed',
+                    'text_align' => 'left',
+                ],
+            ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.barcodes', ['ids' => $first->id]))
+            ->assertStatus(200)
+            ->assertSee('MOUTOSHI ATELIER')
+            ->assertSee('VIP-DESIGN-01')
+            ->assertSee('width: 60mm;', false)
+            ->assertSee('1px dashed #6b7280', false);
     }
 }

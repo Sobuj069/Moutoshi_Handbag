@@ -39,6 +39,123 @@ class BarcodeService
     ];
 
     /**
+     * Default A-to-Z barcode sticker design settings.
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaultDesignConfig(): array
+    {
+        return [
+            'width_mm' => 50,
+            'height_mm' => 30,
+            'bar_height' => 32,
+            'bar_width' => 1.35,
+            'padding_mm' => 3,
+            'font_family' => 'mono',
+            'brand_text' => 'MOUTOSHI HANDBAG',
+            'brand_size' => 8,
+            'title_size' => 10,
+            'code_size' => 10,
+            'code_spacing' => 1.5,
+            'border_style' => 'solid',
+            'text_align' => 'center',
+            'show_brand' => true,
+            'show_title' => true,
+            'show_code' => true,
+            'show_sku' => true,
+            'show_price' => true,
+        ];
+    }
+
+    /**
+     * Resolve saved barcode sticker design settings merged with defaults.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getDesignConfig(): array
+    {
+        $defaults = self::defaultDesignConfig();
+
+        try {
+            $brand = trim((string) Setting::get('barcode_brand_label', ''));
+            if ($brand !== '') {
+                $defaults['brand_text'] = $brand;
+            }
+
+            $rawJson = (string) Setting::get('barcode_style_json', '');
+            if ($rawJson !== '') {
+                $decoded = json_decode($rawJson, true);
+                if (is_array($decoded)) {
+                    return array_merge($defaults, $decoded);
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * Sanitize and persist A-to-Z barcode sticker design settings.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function saveDesignConfig(array $input): array
+    {
+        $current = self::getDesignConfig();
+        $allowedFonts = ['mono', 'sans', 'serif', 'modern', 'condensed'];
+        $allowedBorders = ['solid', 'dashed', 'none'];
+        $allowedAligns = ['left', 'center', 'right'];
+
+        $merged = [
+            'width_mm' => max(25, min(110, (int) ($input['width_mm'] ?? $current['width_mm']))),
+            'height_mm' => max(15, min(160, (int) ($input['height_mm'] ?? $current['height_mm']))),
+            'bar_height' => max(16, min(90, (int) ($input['bar_height'] ?? $current['bar_height']))),
+            'bar_width' => round(max(0.8, min(3.0, (float) ($input['bar_width'] ?? $current['bar_width']))), 2),
+            'padding_mm' => max(1, min(12, (int) ($input['padding_mm'] ?? $current['padding_mm']))),
+            'font_family' => in_array($input['font_family'] ?? $current['font_family'], $allowedFonts, true)
+                ? (string) ($input['font_family'] ?? $current['font_family'])
+                : 'mono',
+            'brand_text' => mb_substr(trim((string) ($input['brand_text'] ?? $current['brand_text'])), 0, 60) ?: 'MOUTOSHI HANDBAG',
+            'brand_size' => max(6, min(18, (int) ($input['brand_size'] ?? $current['brand_size']))),
+            'title_size' => max(7, min(20, (int) ($input['title_size'] ?? $current['title_size']))),
+            'code_size' => max(7, min(22, (int) ($input['code_size'] ?? $current['code_size']))),
+            'code_spacing' => round(max(0, min(6, (float) ($input['code_spacing'] ?? $current['code_spacing']))), 1),
+            'border_style' => in_array($input['border_style'] ?? $current['border_style'], $allowedBorders, true)
+                ? (string) ($input['border_style'] ?? $current['border_style'])
+                : 'solid',
+            'text_align' => in_array($input['text_align'] ?? $current['text_align'], $allowedAligns, true)
+                ? (string) ($input['text_align'] ?? $current['text_align'])
+                : 'center',
+            'show_brand' => filter_var($input['show_brand'] ?? $current['show_brand'], FILTER_VALIDATE_BOOLEAN),
+            'show_title' => filter_var($input['show_title'] ?? $current['show_title'], FILTER_VALIDATE_BOOLEAN),
+            'show_code' => filter_var($input['show_code'] ?? $current['show_code'], FILTER_VALIDATE_BOOLEAN),
+            'show_sku' => filter_var($input['show_sku'] ?? $current['show_sku'], FILTER_VALIDATE_BOOLEAN),
+            'show_price' => filter_var($input['show_price'] ?? $current['show_price'], FILTER_VALIDATE_BOOLEAN),
+        ];
+
+        Setting::set('barcode_brand_label', $merged['brand_text']);
+        Setting::set('barcode_style_json', (string) json_encode($merged));
+
+        return $merged;
+    }
+
+    /**
+     * Resolve font key into a safe print/browser CSS font stack.
+     */
+    public static function fontStack(string $fontKey): string
+    {
+        return match ($fontKey) {
+            'sans' => "'Inter', 'Helvetica Neue', Arial, sans-serif",
+            'serif' => "'Georgia', 'Times New Roman', serif",
+            'modern' => "'Jost', 'Futura', 'Segoe UI', sans-serif",
+            'condensed' => "'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', sans-serif",
+            default => 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+        };
+    }
+
+    /**
      * Format a deterministic, scanner-friendly barcode string from a numeric product ID.
      */
     public static function formatProductCode(int $productId, ?string $prefix = null): string

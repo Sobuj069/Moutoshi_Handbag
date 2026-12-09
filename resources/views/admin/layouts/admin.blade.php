@@ -77,7 +77,20 @@
         }
     </style>
 </head>
-<body class="bg-[#f5f6f8] font-sans text-neutral-900 antialiased" x-data="{ sidebarOpen: window.innerWidth >= 1024 }">
+<body class="bg-[#f5f6f8] font-sans text-neutral-900 antialiased"
+      x-data="{
+          sidebarOpen: window.innerWidth >= 1024,
+          lastIsDesktop: window.innerWidth >= 1024,
+          handleResize() {
+              const isDesktop = window.innerWidth >= 1024;
+              if (isDesktop !== this.lastIsDesktop) {
+                  this.sidebarOpen = isDesktop;
+                  this.lastIsDesktop = isDesktop;
+              }
+          }
+      }"
+      @resize.window="handleResize()"
+      @keydown.escape.window="if (window.innerWidth < 1024) sidebarOpen = false">
     
     <div class="flex h-screen overflow-hidden">
 
@@ -89,24 +102,27 @@
 
         <!-- Sidebar (Permanent on Desktop >= 1024px, Slide drawer on Mobile < 1024px) -->
         <aside id="admin-sidebar"
-               :class="sidebarOpen ? 'sidebar-open' : ''"
-               class="sidebar-open w-64 bg-[#1c1c1c] text-white flex flex-col justify-between shrink-0 shadow-2xl">
-            <div>
+               :class="{ 'sidebar-open': sidebarOpen }"
+               class="w-64 bg-[#1c1c1c] text-white flex flex-col justify-between shrink-0 shadow-2xl">
+            <div class="flex-1 flex flex-col min-h-0">
                 <!-- Admin Header -->
-                <div class="h-16 lg:h-20 flex items-center justify-between px-6 border-b border-neutral-800">
+                <div class="h-16 lg:h-20 flex items-center justify-between px-6 border-b border-neutral-800 shrink-0">
                     <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
                         <span class="text-lg font-bold tracking-[0.15em] uppercase text-white font-sans">MOUTOSHI</span>
                         <span class="px-1.5 py-0.5 bg-[#c9a66b] text-white text-[9px] font-bold rounded-xs uppercase">ADMIN</span>
                     </a>
 
                     <!-- Mobile Close Button -->
-                    <button type="button" @click="sidebarOpen = false" class="lg:hidden text-neutral-400 hover:text-white p-1 focus:outline-none">
+                    <button type="button"
+                            @click="sidebarOpen = false"
+                            aria-label="Close navigation menu"
+                            class="lg:hidden text-neutral-300 hover:text-white p-1.5 focus:outline-none cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
                 <!-- Navigation Links -->
-                <nav class="p-4 space-y-1 text-xs font-semibold uppercase tracking-wider">
+                <nav class="flex-1 overflow-y-auto p-4 space-y-1 text-xs font-semibold uppercase tracking-wider">
                     <a href="{{ route('admin.dashboard') }}" 
                        class="flex items-center gap-3 px-4 py-3 rounded-sm transition {{ request()->routeIs('admin.dashboard') ? 'bg-[#c9a66b] text-white' : 'text-neutral-400 hover:text-white hover:bg-neutral-800' }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
@@ -188,7 +204,7 @@
             </div>
 
             <!-- Sidebar Footer -->
-            <div class="p-4 border-t border-neutral-800 space-y-2">
+            <div class="p-4 border-t border-neutral-800 space-y-2 shrink-0">
                 <a href="{{ route('home') }}" target="_blank" 
                    class="flex items-center gap-2 px-3 py-2 text-xs text-neutral-400 hover:text-white hover:bg-neutral-800 transition rounded-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>

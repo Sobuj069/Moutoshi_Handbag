@@ -5,7 +5,26 @@
 
 @section('content')
 
-    <div x-data="adminOrdersManager()">
+    @php
+        $orderActionRows = [];
+        foreach ($orders as $orderItem) {
+            $orderActionRows[$orderItem->id] = [
+                'id' => $orderItem->id,
+                'order_number' => $orderItem->order_number,
+                'customer_phone' => $orderItem->customer_phone,
+                'order_status' => $orderItem->order_status,
+                'has_consignment' => (bool) $orderItem->consignment_id,
+                'show_url' => route('admin.orders.show', $orderItem->id),
+                'invoice_url' => route('admin.orders.invoice', $orderItem->id),
+                'block_url' => route('admin.orders.block', $orderItem->id),
+                'status_url' => route('admin.orders.status', $orderItem->id),
+            ];
+        }
+    @endphp
+
+    <div x-data="adminOrdersManager()"
+         @keydown.escape.window="closeActionMenu()"
+         @resize.window="closeActionMenu()">
 
     <!-- Quick Standalone Phone Fraud Checker Bar -->
     <div class="mb-4 bg-white border border-neutral-200 rounded-xs shadow-2xs p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -166,178 +185,196 @@
     </div>
 
     <!-- Orders Table -->
-    <div class="bg-white border border-neutral-200 rounded-xs shadow-2xs overflow-hidden min-h-[420px]">
-        <div class="px-5 py-2.5 bg-neutral-50/70 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+    <div class="bg-white border border-neutral-200/90 rounded-lg shadow-2xs overflow-hidden">
+        <div class="px-5 py-3 bg-neutral-50/70 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
             <div class="flex items-center gap-2">
-                <span class="text-emerald-700 font-bold">💬 Tip:</span>
-                <span>Select multiple orders using checkboxes to send formatted WhatsApp Invoices in bulk.</span>
+                <span class="text-emerald-700 font-semibold">Tip:</span>
+                <span>Select multiple orders using checkboxes to print packing labels or send WhatsApp invoices in bulk.</span>
             </div>
             <button type="button" @click="toggleSelectAll()"
-                    class="text-[11px] font-bold uppercase tracking-wider text-neutral-700 hover:text-black underline cursor-pointer"
+                    class="text-xs font-semibold text-neutral-700 hover:text-black underline cursor-pointer whitespace-nowrap"
                     x-text="allSelected ? 'Deselect All on Page' : 'Select All on Page (' + pageOrderIds.length + ')'">
             </button>
         </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-neutral-700">
-                <thead class="bg-neutral-50 border-b border-neutral-200 uppercase font-bold text-neutral-500 tracking-wider">
-                    <tr>
-                        <th class="py-3.5 px-4 w-10">
+        <div class="overflow-x-auto" @scroll="closeActionMenu()">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-neutral-50/80 border-b border-neutral-200 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                        <th class="py-3 pl-4 pr-2 w-10">
                             <input type="checkbox"
                                    :checked="allSelected"
                                    @change="toggleSelectAll()"
                                    aria-label="Select all orders on page"
                                    class="w-4 h-4 accent-emerald-600 rounded-xs cursor-pointer align-middle">
                         </th>
-                        <th class="py-3.5 px-5">Order ID</th>
-                        <th class="py-3.5 px-5">Customer Name</th>
-                        <th class="py-3.5 px-5">Phone</th>
-                        <th class="py-3.5 px-5">Zone</th>
-                        <th class="py-3.5 px-5">Total (৳)</th>
-                        <th class="py-3.5 px-5">Order Status</th>
-                        <th class="py-3.5 px-5">Courier (Pathao)</th>
-                        <th class="py-3.5 px-5">Date</th>
-                        <th class="py-3.5 px-5 text-right">Actions</th>
+                        <th class="py-3 px-3.5 whitespace-nowrap">Order</th>
+                        <th class="py-3 px-3.5 whitespace-nowrap">Customer</th>
+                        <th class="py-3 px-3.5 whitespace-nowrap">Zone</th>
+                        <th class="py-3 px-3.5 text-right whitespace-nowrap">Total</th>
+                        <th class="py-3 px-3.5 whitespace-nowrap">Status</th>
+                        <th class="py-3 px-3.5 whitespace-nowrap">Courier (Pathao)</th>
+                        <th class="py-3 pl-3.5 pr-5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-neutral-200">
+                <tbody class="divide-y divide-neutral-100 text-[13px] text-neutral-700">
                     @forelse($orders as $order)
-                        <tr class="transition" :class="isSelected({{ $order->id }}) ? 'bg-emerald-50/60' : 'hover:bg-neutral-50'">
-                            <td class="py-4 px-4">
+                        <tr class="transition" :class="isSelected({{ $order->id }}) ? 'bg-emerald-50/60' : 'hover:bg-neutral-50/70'">
+                            <td class="py-3.5 pl-4 pr-2">
                                 <input type="checkbox"
                                        :checked="isSelected({{ $order->id }})"
                                        @change="toggleOrder({{ $order->id }})"
                                        aria-label="Select order #{{ $order->order_number }}"
                                        class="w-4 h-4 accent-emerald-600 rounded-xs cursor-pointer align-middle">
                             </td>
-                            <td class="py-4 px-5 font-bold text-neutral-900 font-mono">
-                                #{{ $order->order_number }}
+                            <td class="py-3.5 px-3.5 whitespace-nowrap">
+                                <a href="{{ route('admin.orders.show', $order->id) }}"
+                                   class="font-mono font-semibold text-neutral-900 hover:underline block">
+                                    #{{ $order->order_number }}
+                                </a>
+                                <span class="text-[11px] text-neutral-400">{{ $order->created_at->format('M d, Y') }}</span>
                             </td>
-                            <td class="py-4 px-5 font-semibold">{{ $order->customer_name }}</td>
-                            <td class="py-4 px-5">{{ $order->customer_phone }}</td>
-                            <td class="py-4 px-5 uppercase text-[11px] font-medium text-neutral-600">
-                                {{ $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka' }}
+                            <td class="py-3.5 px-3.5">
+                                <div class="font-semibold text-neutral-900 leading-snug">{{ $order->customer_name }}</div>
+                                <div class="font-mono text-xs text-neutral-500 whitespace-nowrap">{{ $order->customer_phone }}</div>
                             </td>
-                            <td class="py-4 px-5 font-extrabold text-neutral-950">৳ {{ number_format($order->total, 0) }}</td>
-                            <td class="py-4 px-5">
-                                <span class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-sm border {{ $order->status_badge_class }}">
+                            <td class="py-3.5 px-3.5 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-sm border {{ $order->city_zone === 'inside_dhaka' ? 'bg-neutral-100 text-neutral-700 border-neutral-200' : 'bg-amber-50/70 text-amber-800 border-amber-200/80' }}">
+                                    {{ $order->city_zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka' }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-3.5 text-right font-semibold text-neutral-950 tabular-nums whitespace-nowrap">
+                                ৳ {{ number_format($order->total, 0) }}
+                            </td>
+                            <td class="py-3.5 px-3.5 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-1 text-[11px] font-semibold uppercase rounded-full border whitespace-nowrap {{ $order->status_badge_class }}">
                                     {{ $order->order_status }}
                                 </span>
                             </td>
-                            <td class="py-4 px-5">
+                            <td class="py-3.5 px-3.5 whitespace-nowrap">
                                 @if($order->consignment_id)
                                     <div class="space-y-1">
                                         <div class="flex items-center gap-1.5">
-                                            <span class="w-2 h-2 rounded-full bg-red-600"></span>
-                                            <span class="font-bold text-neutral-900 font-mono text-[11px]">{{ $order->consignment_id }}</span>
+                                            <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
+                                            <span class="font-semibold text-neutral-900 font-mono text-xs">{{ $order->consignment_id }}</span>
                                         </div>
-                                        <span class="inline-block px-2 py-0.5 text-[9px] font-bold uppercase rounded-xs border {{ $order->courier_status_badge_class }}">
+                                        <span class="inline-block px-2 py-0.5 text-[10px] font-semibold uppercase rounded-sm border whitespace-nowrap {{ $order->courier_status_badge_class }}">
                                             {{ $order->courier_status ?? 'Pending' }}
                                         </span>
                                     </div>
                                 @else
-                                    <span class="text-neutral-400 text-[11px] italic">Not Dispatched</span>
+                                    <span class="text-neutral-400 text-xs">Not Dispatched</span>
                                 @endif
                             </td>
-                            <td class="py-4 px-5 text-neutral-500 whitespace-nowrap">{{ $order->created_at->format('M d, Y') }}</td>
-                            <td class="py-4 px-5 text-right">
-                                <!-- Actions Dropdown -->
-                                <div x-data="{ open: false }" class="relative inline-block text-left" @click.away="open = false">
-                                    <button type="button" @click="open = !open" 
-                                            class="px-3 py-1.5 bg-[#1c1c1c] hover:bg-black text-white rounded-xs text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer">
-                                        <span>Actions</span>
-                                        <svg class="w-3.5 h-3.5 transition-transform duration-150" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
-                                    </button>
-
-                                    <div x-show="open" x-cloak
-                                         x-transition:enter="transition ease-out duration-100"
-                                         x-transition:enter-start="transform opacity-0 scale-95"
-                                         x-transition:enter-end="transform opacity-100 scale-100"
-                                         x-transition:leave="transition ease-in duration-75"
-                                         x-transition:leave-start="transform opacity-100 scale-100"
-                                         x-transition:leave-end="transform opacity-0 scale-95"
-                                         class="absolute right-0 mt-1.5 w-52 bg-white rounded-xs shadow-2xl border border-neutral-200 py-1.5 z-50 text-left divide-y divide-neutral-100 text-xs">
-                                        
-                                        <div class="py-1">
-                                            <a href="{{ route('admin.orders.show', $order->id) }}" 
-                                               class="flex items-center gap-2.5 px-3.5 py-2 text-neutral-800 hover:bg-neutral-100 font-semibold transition">
-                                                <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                                                <span>View Order Details</span>
-                                            </a>
-
-                                            <button type="button" @click="open = false; openSingleWhatsApp({{ $order->id }})"
-                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 font-bold transition cursor-pointer">
-                                                <span class="w-4 text-center">🖼️</span>
-                                                <span>WhatsApp Invoice Image</span>
-                                            </button>
-
-                                            <button type="button" @click="open = false; copyAndOpenSingleImage({{ $order->id }})"
-                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-neutral-700 hover:bg-neutral-100 font-semibold transition cursor-pointer">
-                                                <span class="w-4 text-center">💬</span>
-                                                <span>Quick Copy Image &amp; WA</span>
-                                            </button>
-
-                                            <button type="button" @click="open = false; runFraudCheck('{{ $order->customer_phone }}')"
-                                                    class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-amber-800 hover:bg-amber-50 font-bold transition cursor-pointer">
-                                                <span class="w-4 text-center">🛡️</span>
-                                                <span>Fraud Check</span>
-                                            </button>
-
-                                            <a href="{{ route('admin.orders.show', $order->id) }}" 
-                                               class="flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-bold transition">
-                                                <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                                                <span>{{ $order->consignment_id ? 'Track Courier Status' : 'Send to Pathao' }}</span>
-                                            </a>
-
-                                            <a href="{{ route('admin.orders.invoice', $order->id) }}" target="_blank"
-                                               class="flex items-center gap-2.5 px-3.5 py-2 text-neutral-800 hover:bg-neutral-100 font-semibold transition">
-                                                <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                                                <span>Print Invoice</span>
-                                            </a>
-
-                                            <form action="{{ route('admin.orders.block', $order->id) }}" method="POST"
-                                                  onsubmit="return confirm('Block phone {{ $order->customer_phone }} (and IP if recorded) from placing future orders?')">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-bold transition cursor-pointer">
-                                                    <span class="w-4 text-center">🚫</span>
-                                                    <span>Block Phone / IP</span>
-                                                </button>
-                                            </form>
-                                        </div>
-
-                                        <!-- Quick Status Change Options -->
-                                        <div class="py-1">
-                                            <span class="block px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Quick Update Status:</span>
-                                            @foreach(['pending' => 'Pending', 'processing' => 'Processing', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'cancelled' => 'Cancelled'] as $statusKey => $statusLabel)
-                                                @if($order->order_status !== $statusKey)
-                                                    <form action="{{ route('admin.orders.status', $order->id) }}" method="POST" class="block">
-                                                        @csrf
-                                                        <input type="hidden" name="order_status" value="{{ $statusKey }}">
-                                                        <button type="submit" class="w-full text-left px-3.5 py-1.5 text-[11px] text-neutral-700 hover:bg-neutral-100 transition flex items-center justify-between">
-                                                            <span>Mark as {{ $statusLabel }}</span>
-                                                            <span class="text-neutral-400 text-[10px]">→</span>
-                                                        </button>
-                                                    </form>
-                                                @endif
-                                            @endforeach
-                                        </div>
-
-                                    </div>
-                                </div>
+                            <td class="py-3.5 pl-3.5 pr-5 text-right whitespace-nowrap">
+                                <button type="button"
+                                        @click.stop="toggleActionMenu({{ $order->id }}, $event)"
+                                        class="px-3 py-1.5 bg-neutral-900 hover:bg-black text-white rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer">
+                                    <span>Actions</span>
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-150"
+                                         :class="(actionMenu.open && actionMenu.orderId === {{ $order->id }}) ? 'rotate-180' : ''"
+                                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path>
+                                    </svg>
+                                </button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="py-8 text-center text-neutral-400">No orders found matching the filter.</td>
+                            <td colspan="8" class="py-12 text-center text-sm text-neutral-400">No orders found matching the filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
 
-        <div class="p-6 border-t border-neutral-200">
-            {{ $orders->links() }}
-        </div>
+        @if($orders->hasPages())
+            <div class="px-5 py-4 border-t border-neutral-200">
+                {{ $orders->links() }}
+            </div>
+        @endif
+    </div>
+
+    <!-- Floating Fixed-Position Actions Menu (Never Clipped by Table Overflow) -->
+    <div x-show="actionMenu.open" x-cloak
+         @click="closeActionMenu()"
+         class="fixed inset-0 z-40"></div>
+
+    <div x-show="actionMenu.open" x-cloak
+         x-transition:enter="transition ease-out duration-100"
+         x-transition:enter-start="opacity-0 scale-95"
+         x-transition:enter-end="opacity-100 scale-100"
+         x-transition:leave="transition ease-in duration-75"
+         x-transition:leave-start="opacity-100 scale-100"
+         x-transition:leave-end="opacity-0 scale-95"
+         :style="actionMenu.style"
+         class="fixed z-50 w-56 bg-white rounded-lg shadow-2xl border border-neutral-200 py-1.5 text-left divide-y divide-neutral-100 text-xs overflow-y-auto">
+        <template x-if="currentActionOrder">
+            <div>
+                <div class="py-1">
+                    <a :href="currentActionOrder.show_url"
+                       class="flex items-center gap-2.5 px-3.5 py-2 text-neutral-800 hover:bg-neutral-100 font-semibold transition">
+                        <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        <span>View Order Details</span>
+                    </a>
+
+                    <button type="button" @click="const oid = currentActionOrder.id; closeActionMenu(); openSingleWhatsApp(oid)"
+                            class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 font-semibold transition cursor-pointer">
+                        <span class="w-4 text-center">🖼️</span>
+                        <span>WhatsApp Invoice Image</span>
+                    </button>
+
+                    <button type="button" @click="const oid = currentActionOrder.id; closeActionMenu(); copyAndOpenSingleImage(oid)"
+                            class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-neutral-700 hover:bg-neutral-100 font-medium transition cursor-pointer">
+                        <span class="w-4 text-center">💬</span>
+                        <span>Quick Copy Image &amp; WA</span>
+                    </button>
+
+                    <button type="button" @click="const ph = currentActionOrder.customer_phone; closeActionMenu(); runFraudCheck(ph)"
+                            class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-amber-800 hover:bg-amber-50 font-semibold transition cursor-pointer">
+                        <span class="w-4 text-center">🛡️</span>
+                        <span>Fraud Check</span>
+                    </button>
+
+                    <a :href="currentActionOrder.show_url"
+                       class="flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-semibold transition">
+                        <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        <span x-text="currentActionOrder.has_consignment ? 'Track Courier Status' : 'Send to Pathao'"></span>
+                    </a>
+
+                    <a :href="currentActionOrder.invoice_url" target="_blank"
+                       class="flex items-center gap-2.5 px-3.5 py-2 text-neutral-800 hover:bg-neutral-100 font-medium transition">
+                        <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        <span>Print Invoice</span>
+                    </a>
+
+                    <form :action="currentActionOrder.block_url" method="POST"
+                          @submit="if (!confirm('Block phone ' + currentActionOrder.customer_phone + ' (and IP if recorded) from placing future orders?')) $event.preventDefault()">
+                        @csrf
+                        <button type="submit"
+                                class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-red-700 hover:bg-red-50 font-semibold transition cursor-pointer">
+                            <span class="w-4 text-center">🚫</span>
+                            <span>Block Phone / IP</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="py-1 border-t border-neutral-100">
+                    <span class="block px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Quick Update Status</span>
+                    <template x-for="st in orderStatusChoices" :key="st.key">
+                        <form x-show="currentActionOrder.order_status !== st.key"
+                              :action="currentActionOrder.status_url" method="POST" class="block">
+                            @csrf
+                            <input type="hidden" name="order_status" :value="st.key">
+                            <button type="submit"
+                                    class="w-full text-left px-3.5 py-1.5 text-xs text-neutral-700 hover:bg-neutral-100 transition flex items-center justify-between cursor-pointer">
+                                <span x-text="'Mark as ' + st.label"></span>
+                                <span class="text-neutral-400 text-[10px]">→</span>
+                            </button>
+                        </form>
+                    </template>
+                </div>
+            </div>
+        </template>
     </div>
 
     <!-- Fraud Check Modal -->
@@ -585,14 +622,63 @@
         function adminOrdersManager() {
             const pageOrderIds = @json($orders->pluck('id')->values());
             const orderWhatsAppMap = @json($orderWhatsAppData);
+            const orderActionRows = @json($orderActionRows);
             const whatsAppApiConfigured = @json((bool) $whatsAppApiConfigured);
             const pngBlobCache = {};
 
             return {
                 pageOrderIds,
                 orderWhatsAppMap,
+                orderActionRows,
                 waApiConfigured: whatsAppApiConfigured,
                 selectedIds: [],
+                actionMenu: {
+                    open: false,
+                    orderId: null,
+                    style: '',
+                },
+                orderStatusChoices: [
+                    { key: 'pending', label: 'Pending' },
+                    { key: 'processing', label: 'Processing' },
+                    { key: 'shipped', label: 'Shipped' },
+                    { key: 'delivered', label: 'Delivered' },
+                    { key: 'cancelled', label: 'Cancelled' },
+                ],
+
+                get currentActionOrder() {
+                    if (!this.actionMenu.orderId) return null;
+                    return this.orderActionRows[this.actionMenu.orderId] || this.orderActionRows[String(this.actionMenu.orderId)] || null;
+                },
+
+                toggleActionMenu(orderId, event) {
+                    if (this.actionMenu.open && this.actionMenu.orderId === orderId) {
+                        this.closeActionMenu();
+                        return;
+                    }
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const menuWidth = 224;
+                    const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
+                    const spaceBelow = window.innerHeight - rect.bottom - 14;
+                    const spaceAbove = rect.top - 14;
+                    let style = '';
+
+                    if (spaceBelow >= 300 || spaceBelow >= spaceAbove) {
+                        const top = rect.bottom + 6;
+                        const maxHeight = Math.min(460, Math.max(180, spaceBelow));
+                        style = `top: ${top}px; left: ${left}px; max-height: ${maxHeight}px;`;
+                    } else {
+                        const bottom = window.innerHeight - rect.top + 6;
+                        const maxHeight = Math.min(460, Math.max(180, spaceAbove));
+                        style = `bottom: ${bottom}px; left: ${left}px; max-height: ${maxHeight}px;`;
+                    }
+
+                    this.actionMenu = { open: true, orderId, style };
+                },
+
+                closeActionMenu() {
+                    this.actionMenu.open = false;
+                    this.actionMenu.orderId = null;
+                },
 
                 // Fraud check state
                 quickPhone: '',

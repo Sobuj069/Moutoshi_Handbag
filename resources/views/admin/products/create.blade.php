@@ -167,6 +167,13 @@
                                class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black uppercase font-mono">
                     </div>
 
+                    <!-- Auto Barcode -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">Product Barcode (Auto-generated if blank)</label>
+                        <input type="text" name="barcode" value="{{ old('barcode') }}" placeholder="Auto-generated e.g. 8801000025"
+                               class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black font-mono">
+                    </div>
+
                     <!-- Price -->
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">Sale Price (৳) *</label>

@@ -6,25 +6,32 @@
 @section('content')
 
     <div class="space-y-6">
-        <!-- Status Filter Tabs -->
-        <div class="bg-white border border-neutral-200 rounded-lg p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <!-- Status Filter Tabs & Barcode Search -->
+        <div class="bg-white border border-neutral-200 rounded-lg p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
-                <a href="{{ route('admin.reviews.index', ['status' => 'pending']) }}"
+                <a href="{{ route('admin.reviews.index', array_filter(['status' => 'pending', 'q' => request('q')])) }}"
                    class="px-4 py-2 rounded-md border transition {{ $status === 'pending' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-neutral-700 border-neutral-300 hover:border-black' }}">
                     Pending Approval ({{ $counts['pending'] }})
                 </a>
-                <a href="{{ route('admin.reviews.index', ['status' => 'approved']) }}"
+                <a href="{{ route('admin.reviews.index', array_filter(['status' => 'approved', 'q' => request('q')])) }}"
                    class="px-4 py-2 rounded-md border transition {{ $status === 'approved' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-neutral-700 border-neutral-300 hover:border-black' }}">
                     Approved / Live ({{ $counts['approved'] }})
                 </a>
-                <a href="{{ route('admin.reviews.index', ['status' => 'all']) }}"
+                <a href="{{ route('admin.reviews.index', array_filter(['status' => 'all', 'q' => request('q')])) }}"
                    class="px-4 py-2 rounded-md border transition {{ $status === 'all' ? 'bg-[#1c1c1c] text-white border-[#1c1c1c]' : 'bg-white text-neutral-700 border-neutral-300 hover:border-black' }}">
                     All Reviews ({{ $counts['all'] }})
                 </a>
             </div>
-            <p class="text-[11px] text-neutral-500">
-                Only <strong>Approved</strong> reviews appear on product pages and Google rich ratings.
-            </p>
+            <form method="GET" action="{{ route('admin.reviews.index') }}" class="flex items-center gap-2 w-full md:w-72">
+                <input type="hidden" name="status" value="{{ $status }}">
+                <div class="relative flex-1">
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Search product barcode, SKU, reviewer..."
+                           class="w-full text-xs pl-9 pr-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:border-black">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>
+                    </div>
+                </div>
+            </form>
         </div>
 
         <!-- Reviews Table -->

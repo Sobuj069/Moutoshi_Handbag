@@ -16,6 +16,7 @@
                 'is_new' => (bool) $prodItem->is_new,
                 'edit_url' => route('admin.products.edit', $prodItem->id),
                 'store_url' => route('product.show', $prodItem->slug),
+                'barcode_url' => route('admin.products.barcodes', ['ids' => $prodItem->id]),
                 'destroy_url' => route('admin.products.destroy', $prodItem->id),
             ];
         }
@@ -58,6 +59,11 @@
         closeProductMenu() {
             this.productMenu.open = false;
             this.productMenu.productId = null;
+        },
+        openBulkBarcodes() {
+            if (this.selected.length === 0) return;
+            const url = '{{ route("admin.products.barcodes") }}?ids=' + this.selected.join(',');
+            window.open(url, '_blank', 'noopener,noreferrer');
         },
         toggleAll() {
             if (this.selected.length === this.allIds.length) {
@@ -182,10 +188,10 @@
                         <input type="hidden" name="category_id" value="{{ request('category_id') }}">
                     @endif
                     <div class="relative">
-                        <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by title or SKU..." 
+                        <input type="text" name="q" value="{{ request('q') }}" placeholder="Scan Barcode, SKU, or search title..." 
                                class="w-full text-xs pl-9 pr-4 py-2.5 border border-neutral-300 rounded-xs bg-white focus:outline-none focus:border-black transition">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"></path></svg>
                         </div>
                     </div>
                 </form>
@@ -210,8 +216,14 @@
                 </form>
             </div>
 
-            <!-- Action Buttons: Facebook Sync, AI Import & Add Product -->
+            <!-- Action Buttons: Barcode Print, Facebook Sync, AI Import & Add Product -->
             <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('admin.products.barcodes') }}" target="_blank" rel="noopener noreferrer"
+                   class="px-3.5 py-2.5 bg-white border border-neutral-300 hover:border-black text-neutral-800 text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-2xs flex items-center justify-center gap-1.5">
+                    <svg class="w-4 h-4 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>
+                    <span>Barcodes</span>
+                </a>
+
                 <button type="button" @click="syncFacebookPage()" :disabled="fbSyncing"
                         class="px-4 py-2.5 bg-blue-700 hover:bg-blue-600 disabled:opacity-60 text-white text-xs font-bold uppercase tracking-wider transition rounded-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer">
                     <span x-text="fbSyncing ? 'Syncing FB...' : '📘 Sync FB Page'"></span>
@@ -316,6 +328,11 @@
                     Apply Action
                 </button>
 
+                <button type="button" @click="openBulkBarcodes()"
+                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase tracking-wider transition rounded-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer">
+                    <span>🖨️ Print Barcodes (<span x-text="selected.length"></span>)</span>
+                </button>
+
                 <button type="button" @click="selected = []; allSelected = false" 
                         class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition rounded-xs">
                     Clear Selection
@@ -335,6 +352,7 @@
                                        class="w-4 h-4 rounded-xs border-neutral-300 text-black focus:ring-0 cursor-pointer">
                             </th>
                             <th class="py-3 px-4">Product</th>
+                            <th class="py-3 px-4">Barcode</th>
                             <th class="py-3 px-4">Category</th>
                             <th class="py-3 px-4">Price</th>
                             <th class="py-3 px-4">Stock</th>
@@ -357,6 +375,22 @@
                                     <div class="min-w-0">
                                         <h4 class="font-bold text-neutral-900 uppercase truncate max-w-xs">{{ $product->title }}</h4>
                                         <span class="text-[11px] text-neutral-400">SKU: {{ $product->sku ?? 'N/A' }}</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-4 whitespace-nowrap">
+                                    <div class="inline-flex flex-col items-start gap-1">
+                                        <div class="w-28 bg-white border border-neutral-200 px-1.5 py-1 rounded-xs">
+                                            {!! $product->barcode_svg !!}
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-mono text-[11px] font-semibold text-neutral-800">{{ $product->resolved_barcode }}</span>
+                                            <a href="{{ route('admin.products.barcodes', ['ids' => $product->id]) }}"
+                                               target="_blank" rel="noopener noreferrer"
+                                               title="Print Barcode Sticker"
+                                               class="text-[10px] font-semibold text-neutral-500 hover:text-black underline">
+                                                Print
+                                            </a>
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="py-4 px-4 font-medium">{{ $product->category->name ?? 'Uncategorized' }}</td>
@@ -453,6 +487,11 @@
                            class="flex items-center gap-2.5 px-3.5 py-2 text-neutral-800 hover:bg-neutral-100 font-medium transition">
                             <svg class="w-4 h-4 text-neutral-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                             <span>View on Store</span>
+                        </a>
+                        <a :href="currentActionProduct.barcode_url" target="_blank"
+                           class="flex items-center gap-2.5 px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 font-semibold transition">
+                            <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"></path></svg>
+                            <span>Print Barcode Sticker</span>
                         </a>
                     </div>
 

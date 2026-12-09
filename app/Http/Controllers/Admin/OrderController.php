@@ -33,12 +33,17 @@ class OrderController extends Controller
         }
 
         if ($request->filled('q')) {
-            $q = $request->q;
-            $query->where(function ($b) use ($q) {
-                $b->where('order_number', 'like', "%{$q}%")
+            $q = trim((string) $request->q);
+            $normalizedCode = ltrim($q, '#');
+            $query->where(function ($b) use ($q, $normalizedCode) {
+                $b->where('order_number', 'like', "%{$normalizedCode}%")
                     ->orWhere('customer_name', 'like', "%{$q}%")
                     ->orWhere('customer_phone', 'like', "%{$q}%")
-                    ->orWhere('consignment_id', 'like', "%{$q}%");
+                    ->orWhere('consignment_id', 'like', "%{$normalizedCode}%")
+                    ->orWhereHas('items.product', function ($prod) use ($normalizedCode) {
+                        $prod->where('barcode', 'like', "%{$normalizedCode}%")
+                            ->orWhere('sku', 'like', "%{$normalizedCode}%");
+                    });
             });
         }
 

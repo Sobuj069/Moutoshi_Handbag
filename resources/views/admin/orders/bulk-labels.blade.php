@@ -74,37 +74,37 @@
             gap: 18px;
         }
 
-        /* 4x6 Thermal Sticker Layout */
+        /* 4x6 Thermal Sticker Layout - compact fit with no blank middle void */
         body.layout-thermal .label-card {
             width: 4in;
-            min-height: 5.85in;
+            height: auto;
             background: #fff;
             border: 1.5px solid #111;
-            padding: 12px 14px;
+            padding: 10px 12px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            gap: 7px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
         }
 
         /* A4 4-up Grid Layout (2x2 per sheet) */
         body.layout-a4 .a4-page {
             width: 210mm;
-            min-height: 290mm;
+            min-height: auto;
             background: #fff;
-            padding: 8mm;
+            padding: 7mm;
             display: grid;
             grid-template-columns: 1fr 1fr;
-            grid-template-rows: 1fr 1fr;
+            grid-auto-rows: max-content;
             gap: 6mm;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
         }
         body.layout-a4 .label-card {
             border: 1.5px solid #111;
-            padding: 10px 12px;
+            padding: 9px 11px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            gap: 6px;
             background: #fff;
         }
 
@@ -112,9 +112,38 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 2px solid #111;
-            padding-bottom: 8px;
-            margin-bottom: 8px;
+            border-bottom: 1.5px solid #111;
+            padding-bottom: 6px;
+            margin-bottom: 2px;
+        }
+        .lbl-barcode-strip {
+            border: 1px dashed #999;
+            background: #fff;
+            padding: 5px 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .lbl-barcode-head {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 8.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #444;
+            margin-bottom: 2px;
+        }
+        .lbl-barcode-code {
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: #111;
+            margin-top: 2px;
         }
         .lbl-logo img {
             height: 28px;
@@ -137,7 +166,6 @@
             justify-content: space-between;
             align-items: center;
             gap: 6px;
-            margin-bottom: 8px;
             font-size: 10px;
         }
         .zone-pill {
@@ -158,8 +186,7 @@
         }
         .ship-box {
             border: 1.5px solid #222;
-            padding: 8px 10px;
-            margin-bottom: 8px;
+            padding: 7px 9px;
         }
         .ship-label {
             font-size: 9px;
@@ -167,27 +194,26 @@
             text-transform: uppercase;
             letter-spacing: 0.1em;
             color: #555;
-            margin-bottom: 3px;
-        }
-        .ship-name {
-            font-size: 14px;
-            font-weight: 900;
             margin-bottom: 2px;
         }
+        .ship-name {
+            font-size: 13.5px;
+            font-weight: 900;
+            margin-bottom: 1px;
+        }
         .ship-phone {
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 900;
             font-family: monospace;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
         .ship-address {
             font-size: 11px;
-            line-height: 1.4;
+            line-height: 1.35;
             color: #111;
         }
         .items-box {
-            margin-bottom: 8px;
-            flex: 1;
+            margin: 0;
         }
         .items-table {
             width: 100%;
@@ -245,7 +271,7 @@
             }
             body.layout-thermal .label-card {
                 width: 4in;
-                height: 5.9in;
+                height: auto;
                 border: 1px solid #000;
                 box-shadow: none;
                 page-break-after: always;
@@ -258,7 +284,7 @@
             body.layout-a4 .a4-page {
                 width: 100%;
                 min-height: auto;
-                height: 280mm;
+                height: auto;
                 padding: 0;
                 box-shadow: none;
                 page-break-after: always;

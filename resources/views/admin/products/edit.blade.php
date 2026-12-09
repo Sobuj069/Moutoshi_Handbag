@@ -38,6 +38,24 @@
                            class="w-full text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black uppercase">
                 </div>
 
+                <!-- Barcode + Print Sticker -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700">Product Barcode</label>
+                        <a href="{{ route('admin.products.barcodes', ['ids' => $product->id]) }}" target="_blank" rel="noopener noreferrer"
+                           class="text-[11px] font-bold text-emerald-700 hover:underline">
+                            🖨️ Print Barcode Sticker ↗
+                        </a>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input type="text" name="barcode" value="{{ old('barcode', $product->resolved_barcode) }}"
+                               class="flex-1 text-xs px-4 py-3 border border-neutral-300 focus:outline-none focus:border-black font-mono">
+                        <div class="px-2 py-1 border border-neutral-200 bg-white rounded-xs shrink-0 w-28">
+                            {!! $product->barcode_svg !!}
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Price -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">Sale Price (৳) *</label>

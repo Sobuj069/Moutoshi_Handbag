@@ -57,10 +57,10 @@
                     <input type="hidden" name="courier" value="{{ request('courier') }}">
                 @endif
                 <div class="relative">
-                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Search Order ID, Consignment, Phone..." 
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Scan Invoice / Product Barcode, Order ID, Phone..." 
                            class="w-full text-xs pl-9 pr-4 py-2.5 border border-neutral-300 rounded-xs bg-white focus:outline-none focus:border-black transition">
                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"></path></svg>
                     </div>
                 </div>
             </form>

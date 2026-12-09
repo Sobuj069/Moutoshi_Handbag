@@ -22,15 +22,17 @@ class ShopController extends Controller
             $query->where('category_id', $currentCategory->id);
         }
 
-        // Search query
+        // Search query (supports title, description, keywords, SKU, and barcode)
         if ($request->filled('q')) {
-            $search = $request->q;
-            $query->where(function ($q) use ($search) {
+            $search = trim((string) $request->q);
+            $normalizedCode = ltrim($search, '#');
+            $query->where(function ($q) use ($search, $normalizedCode) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
                     ->orWhere('short_description', 'like', "%{$search}%")
                     ->orWhere('meta_keywords', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
+                    ->orWhere('sku', 'like', "%{$normalizedCode}%")
+                    ->orWhere('barcode', 'like', "%{$normalizedCode}%");
             });
         }
 

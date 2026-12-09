@@ -153,8 +153,10 @@ Route::post('/admin/logout', [AdminAuthController::class, 'logout'])->name('admi
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/barcode-lookup', [DashboardController::class, 'barcodeLookup'])->name('barcode.lookup');
 
     // Products
+    Route::get('products/barcodes', [AdminProductController::class, 'printBarcodes'])->name('products.barcodes');
     Route::post('products/ai-import/analyze', [AdminProductController::class, 'aiImportAnalyze'])->name('products.ai-import.analyze');
     Route::post('products/ai-import/quick-create', [AdminProductController::class, 'aiImportQuickCreate'])->name('products.ai-import.quick-create');
     Route::post('products/facebook-sync', [AdminProductController::class, 'facebookSync'])->name('products.facebook-sync');

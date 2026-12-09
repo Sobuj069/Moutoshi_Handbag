@@ -243,6 +243,23 @@
                 </div>
                 
                 <div class="flex items-center gap-3 sm:gap-4 text-xs font-semibold text-neutral-700 shrink-0">
+                    <!-- Global Barcode Scanner Search (Works on all Admin sections) -->
+                    <form action="{{ route('admin.barcode.lookup') }}" method="GET" class="hidden md:flex items-center">
+                        <div class="relative">
+                            <input type="text"
+                                   name="code"
+                                   value="{{ request()->routeIs('admin.orders.index', 'admin.products.index') ? request('q') : '' }}"
+                                   placeholder="Scan Barcode / Invoice ID..."
+                                   aria-label="Scan barcode or invoice ID"
+                                   class="w-56 text-xs pl-8 pr-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-md focus:bg-white focus:outline-none focus:border-black font-mono transition">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-neutral-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </form>
+
                     <span class="w-2 h-2 rounded-full bg-green-500"></span>
                     <span class="hidden sm:inline">Logged in as:</span>
                     <span class="truncate max-w-[100px] sm:max-w-none">{{ auth()->user()->name ?? 'Admin' }}</span>

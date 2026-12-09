@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BarcodeService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ class Product extends Model
         'title',
         'slug',
         'sku',
+        'barcode',
         'description',
         'short_description',
         'price',
@@ -33,6 +35,20 @@ class Product extends Model
         'meta_keywords',
         'focus_keyword',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(function (Product $product): void {
+            if (empty(trim((string) $product->barcode))) {
+                $candidate = BarcodeService::formatProductCode((int) $product->id);
+                while (static::where('barcode', $candidate)->where('id', '!=', $product->id)->exists()) {
+                    $candidate = '8801'.str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+                }
+                $product->barcode = $candidate;
+                $product->saveQuietly();
+            }
+        });
+    }
 
     protected $casts = [
         'price' => 'decimal:2',
@@ -83,6 +99,18 @@ class Product extends Model
     public function getNameAttribute(): string
     {
         return $this->title ?? '';
+    }
+
+    public function getResolvedBarcodeAttribute(): string
+    {
+        $code = trim((string) $this->barcode);
+
+        return $code !== '' ? $code : BarcodeService::formatProductCode((int) ($this->id ?? 0));
+    }
+
+    public function getBarcodeSvgAttribute(): string
+    {
+        return app(BarcodeService::class)->renderSvg($this->resolved_barcode, 30, 1.35, false);
     }
 
     public function getFormattedPriceAttribute(): string

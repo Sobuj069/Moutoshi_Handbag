@@ -20,9 +20,13 @@ class ProductController extends Controller
         $query = Product::with(['category', 'images', 'variants'])->latest();
 
         if ($request->filled('q')) {
-            $q = $request->q;
-            $query->where(function ($sub) use ($q) {
-                $sub->where('title', 'like', "%{$q}%")->orWhere('sku', 'like', "%{$q}%");
+            $q = trim((string) $request->q);
+            $normalizedCode = ltrim($q, '#');
+            $query->where(function ($sub) use ($q, $normalizedCode) {
+                $sub->where('title', 'like', "%{$q}%")
+                    ->orWhere('sku', 'like', "%{$normalizedCode}%")
+                    ->orWhere('barcode', 'like', "%{$normalizedCode}%")
+                    ->orWhere('slug', 'like', "%{$normalizedCode}%");
             });
         }
 
@@ -124,6 +128,7 @@ class ProductController extends Controller
             'title' => 'required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
             'sku' => 'nullable|string|max:50',
+            'barcode' => 'nullable|string|max:64|unique:products,barcode',
             'price' => 'required|numeric|min:0',
             'compare_at_price' => 'nullable|numeric|min:0',
             'stock' => 'required|integer|min:0',
@@ -176,6 +181,7 @@ class ProductController extends Controller
             'slug' => $slug,
             'category_id' => $request->category_id,
             'sku' => $request->sku ?? ('MH-PROD-'.strtoupper(Str::random(4))),
+            'barcode' => $request->filled('barcode') ? trim((string) $request->barcode) : null,
             'price' => $request->price,
             'compare_at_price' => $request->compare_at_price,
             'stock' => $request->stock,
@@ -272,6 +278,7 @@ class ProductController extends Controller
             'title' => 'required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
             'sku' => 'nullable|string|max:50',
+            'barcode' => 'nullable|string|max:64|unique:products,barcode,'.$product->id,
             'price' => 'required|numeric|min:0',
             'compare_at_price' => 'nullable|numeric|min:0',
             'stock' => 'required|integer|min:0',
@@ -324,6 +331,7 @@ class ProductController extends Controller
             'slug' => $slug,
             'category_id' => $request->category_id,
             'sku' => $request->sku,
+            'barcode' => $request->filled('barcode') ? trim((string) $request->barcode) : $product->resolved_barcode,
             'price' => $request->price,
             'compare_at_price' => $request->compare_at_price,
             'stock' => $request->stock,
@@ -443,6 +451,29 @@ class ProductController extends Controller
         };
 
         return back()->with('success', "Bulk action applied successfully to {$count} product(s).");
+    }
+
+    public function printBarcodes(Request $request)
+    {
+        $ids = collect(explode(',', (string) $request->query('ids', '')))
+            ->map(fn (string $v): int => (int) trim($v))
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        $query = Product::with('category')->orderBy('id');
+        if ($ids->isNotEmpty()) {
+            $query->whereIn('id', $ids->all());
+        } else {
+            $query->take(60);
+        }
+
+        $products = $query->get();
+        $layout = $request->query('layout') === 'a4' ? 'a4' : 'thermal';
+        $copies = max(1, min(50, (int) $request->query('copies', 1)));
+        $showPrice = $request->query('price', '1') !== '0';
+
+        return view('admin.products.barcodes', compact('products', 'layout', 'copies', 'showPrice'));
     }
 
     public function destroy(Product $product)

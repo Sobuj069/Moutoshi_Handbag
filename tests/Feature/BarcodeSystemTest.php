@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductReview;
+use App\Models\User;
+use App\Services\BarcodeService;
+use Database\Seeders\PatcheeDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BarcodeSystemTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PatcheeDataSeeder::class);
+    }
+
+    public function test_code_128b_service_renders_valid_svg_barcodes(): void
+    {
+        $service = app(BarcodeService::class);
+
+        $symbols = $service->encodeCode128B('MH-F16281');
+        $this->assertSame(104, $symbols[0]); // Start B
+        $this->assertSame(106, end($symbols)); // Stop
+        $this->assertCount(12, $symbols); // Start B + 9 chars + Checksum + Stop
+
+        $svg = $service->renderSvg('MH-F16281', 34, 1.5, false);
+        $this->assertStringStartsWith('<svg ', $svg);
+        $this->assertStringContainsString('aria-label="Barcode MH-F16281"', $svg);
+        $this->assertStringContainsString('<rect ', $svg);
+    }
+
+    public function test_products_automatically_receive_unique_barcodes_and_show_in_product_list(): void
+    {
+        $category = Category::firstOrFail();
+
+        $created = Product::create([
+            'category_id' => $category->id,
+            'title' => 'Moutoshi Auto Barcode Tote',
+            'slug' => 'moutoshi-auto-barcode-tote',
+            'sku' => 'MH-AUTO-99',
+            'price' => 950,
+            'stock' => 25,
+            'is_active' => true,
+        ]);
+
+        $this->assertNotEmpty($created->barcode);
+        $this->assertSame(BarcodeService::formatProductCode($created->id), $created->barcode);
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertStatus(200)
+            ->assertSee($created->barcode)
+            ->assertSee('Print Barcodes')
+            ->assertSee('aria-label="Barcode '.$created->barcode.'"', false);
+    }
+
+    public function test_packing_labels_are_compact_and_encode_only_invoice_id_barcode(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $order = Order::create([
+            'order_number' => 'MH-SCAN88',
+            'customer_name' => 'Johirul Islam Sobuj',
+            'customer_phone' => '01575424059',
+            'delivery_address' => 'Savar, Baipal, Dhaka',
+            'city_zone' => 'inside_dhaka',
+            'subtotal' => 750,
+            'delivery_charge' => 80,
+            'discount' => 0,
+            'total' => 830,
+            'payment_method' => 'cash_on_delivery',
+            'order_status' => 'pending',
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->title,
+            'variant_name' => 'Black',
+            'price' => 750,
+            'quantity' => 1,
+            'total' => 750,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.bulk-labels', ['ids' => $order->id, 'layout' => 'thermal']))
+            ->assertStatus(200)
+            ->assertSee('height: auto;', false)
+            ->assertDontSee('min-height: 5.85in;', false)
+            ->assertSee('aria-label="Barcode MH-SCAN88"', false)
+            ->assertSee('SCAN FOR ID ONLY');
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.invoice', $order->id))
+            ->assertStatus(200)
+            ->assertSee('aria-label="Barcode MH-SCAN88"', false);
+    }
+
+    public function test_product_barcode_print_sheet_supports_thermal_a4_and_copies(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $product = Product::where('is_active', true)->firstOrFail();
+
+        $thermal = $this->actingAs($admin)
+            ->get(route('admin.products.barcodes', [
+                'ids' => $product->id,
+                'layout' => 'thermal',
+                'copies' => 3,
+            ]));
+
+        $thermal->assertStatus(200)
+            ->assertSee($product->resolved_barcode)
+            ->assertSee('3 Label(s)');
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.barcodes', [
+                'ids' => $product->id,
+                'layout' => 'a4',
+                'copies' => 2,
+            ]))
+            ->assertStatus(200)
+            ->assertSee('a4-sheet')
+            ->assertSee($product->resolved_barcode);
+    }
+
+    public function test_barcode_wise_search_works_across_products_orders_reviews_storefront_and_global_lookup(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $category = Category::firstOrFail();
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'title' => 'Unique Emerald Velvet Clutch',
+            'slug' => 'unique-emerald-velvet-clutch',
+            'sku' => 'MH-CLU-777',
+            'barcode' => '8801999888',
+            'price' => 1450,
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+
+        $order = Order::create([
+            'order_number' => 'MH-Z99441',
+            'customer_name' => 'Farhana Kabir',
+            'customer_phone' => '01799001122',
+            'delivery_address' => 'Banani, Dhaka',
+            'city_zone' => 'inside_dhaka',
+            'subtotal' => 1450,
+            'delivery_charge' => 80,
+            'discount' => 0,
+            'total' => 1530,
+            'payment_method' => 'cash_on_delivery',
+            'order_status' => 'pending',
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->title,
+            'price' => 1450,
+            'quantity' => 1,
+            'total' => 1450,
+        ]);
+
+        ProductReview::create([
+            'product_id' => $product->id,
+            'reviewer_name' => 'Lamia Chowdhury',
+            'reviewer_email' => 'lamia@example.com',
+            'rating' => 5,
+            'comment' => 'Loved the emerald clutch quality!',
+            'is_approved' => true,
+        ]);
+
+        // 1. Storefront search by barcode
+        $this->get(route('shop.search', ['q' => '8801999888']))
+            ->assertStatus(200)
+            ->assertSee('Unique Emerald Velvet Clutch');
+
+        // 2. Admin Products search by barcode
+        $this->actingAs($admin)
+            ->get(route('admin.products.index', ['q' => '8801999888']))
+            ->assertStatus(200)
+            ->assertSee('Unique Emerald Velvet Clutch');
+
+        // 3. Admin Orders search by Invoice barcode AND by Product barcode
+        $this->actingAs($admin)
+            ->get(route('admin.orders.index', ['q' => 'MH-Z99441']))
+            ->assertStatus(200)
+            ->assertSee('Farhana Kabir');
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.index', ['q' => '8801999888']))
+            ->assertStatus(200)
+            ->assertSee('MH-Z99441');
+
+        // 4. Admin Reviews search by Product barcode
+        $this->actingAs($admin)
+            ->get(route('admin.reviews.index', ['status' => 'all', 'q' => '8801999888']))
+            ->assertStatus(200)
+            ->assertSee('Lamia Chowdhury');
+
+        // 5. Global Admin Header Barcode Lookup jumps directly to Order or Product
+        $this->actingAs($admin)
+            ->get(route('admin.barcode.lookup', ['code' => 'MH-Z99441']))
+            ->assertRedirect(route('admin.orders.show', $order->id));
+
+        $this->actingAs($admin)
+            ->get(route('admin.barcode.lookup', ['code' => '8801999888']))
+            ->assertRedirect(route('admin.products.edit', $product->id));
+    }
+}

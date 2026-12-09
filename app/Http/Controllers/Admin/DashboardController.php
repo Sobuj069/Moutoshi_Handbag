@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\AnalyticsService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -91,5 +92,36 @@ class DashboardController extends Controller
             'recentOrders',
             'analytics'
         ));
+    }
+
+    /**
+     * Global Admin barcode scanner lookup: jump straight to matching Order (by invoice ID) or Product (by barcode/SKU).
+     */
+    public function barcodeLookup(Request $request): RedirectResponse
+    {
+        $raw = trim((string) $request->query('code', ''));
+        $code = ltrim($raw, '#');
+
+        if ($code === '') {
+            return redirect()->back()->with('error', 'Please enter or scan a barcode / Invoice ID.');
+        }
+
+        if ($order = Order::where('order_number', $code)->first()) {
+            return redirect()->route('admin.orders.show', $order->id);
+        }
+
+        if ($product = Product::where('barcode', $code)->orWhere('sku', $code)->first()) {
+            return redirect()->route('admin.products.edit', $product->id);
+        }
+
+        if (Order::where('order_number', 'like', "%{$code}%")->orWhere('consignment_id', 'like', "%{$code}%")->exists()) {
+            return redirect()->route('admin.orders.index', ['q' => $code]);
+        }
+
+        if (Product::where('barcode', 'like', "%{$code}%")->orWhere('sku', 'like', "%{$code}%")->orWhere('title', 'like', "%{$raw}%")->exists()) {
+            return redirect()->route('admin.products.index', ['q' => $code]);
+        }
+
+        return redirect()->back()->with('error', "No order or product matched barcode '{$raw}'.");
     }
 }

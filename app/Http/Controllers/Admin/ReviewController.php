@@ -31,6 +31,21 @@ class ReviewController extends Controller
             $query->where('is_approved', true);
         }
 
+        if ($request->filled('q')) {
+            $q = trim((string) $request->q);
+            $normalizedCode = ltrim($q, '#');
+            $query->where(function ($sub) use ($q, $normalizedCode) {
+                $sub->where('reviewer_name', 'like', "%{$q}%")
+                    ->orWhere('reviewer_email', 'like', "%{$q}%")
+                    ->orWhere('comment', 'like', "%{$q}%")
+                    ->orWhereHas('product', function ($prod) use ($q, $normalizedCode) {
+                        $prod->where('title', 'like', "%{$q}%")
+                            ->orWhere('barcode', 'like', "%{$normalizedCode}%")
+                            ->orWhere('sku', 'like', "%{$normalizedCode}%");
+                    });
+            });
+        }
+
         $reviews = $query->paginate(20)->withQueryString();
 
         return view('admin.reviews.index', compact('reviews', 'counts', 'status'));

@@ -214,7 +214,7 @@ class MetaConversionsService
 
         try {
             $response = Http::timeout(8)
-                ->withOptions(['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]])
+                ->withOptions(['force_ip_resolve' => 'v4'])
                 ->post("https://graph.facebook.com/v21.0/{$pixelId}/events?access_token=".urlencode($accessToken), $payload);
 
             if ($response->successful()) {

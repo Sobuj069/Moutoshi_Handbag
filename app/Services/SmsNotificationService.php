@@ -206,7 +206,7 @@ class SmsNotificationService
 
         try {
             $http = Http::timeout(12)->withOptions([
-                'curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4],
+                'force_ip_resolve' => 'v4',
             ]);
 
             if ($provider === 'textbee') {

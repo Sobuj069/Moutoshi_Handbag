@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\SmsNotificationService;
 use Database\Seeders\PatcheeDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -400,5 +401,15 @@ class OrderNotificationsTest extends TestCase
                 && $request['recipients'] === ['+8801812345678']
                 && str_contains((string) $request['message'], $order->order_number);
         });
+
+        // Verify Guzzle uses 'force_ip_resolve' => 'v4' (not conflicting curl[CURLOPT_IPRESOLVE])
+        $recorded = Http::recorded();
+        $this->assertNotEmpty($recorded);
+        foreach ($recorded as [$req, $res]) {
+            $reflection = new \ReflectionClass(SmsNotificationService::class);
+            $source = file_get_contents($reflection->getFileName());
+            $this->assertStringNotContainsString('CURLOPT_IPRESOLVE', (string) $source);
+            $this->assertStringContainsString("'force_ip_resolve' => 'v4'", (string) $source);
+        }
     }
 }

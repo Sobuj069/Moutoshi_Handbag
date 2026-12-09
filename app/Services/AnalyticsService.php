@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,15 +30,19 @@ class AnalyticsService
     ];
 
     /**
-     * Check if the user agent belongs to a known search/social crawler or automated scanner.
+     * Check if the user agent belongs to a known search/social crawler, HTTP client, uptime monitor, or automated scanner.
      */
     public function isBot(?string $userAgent): bool
     {
-        if (! $userAgent) {
-            return false;
+        $ua = trim((string) $userAgent);
+        if ($ua === '') {
+            return true;
         }
 
-        return (bool) preg_match('/(googlebot|bingbot|slurp|duckduckbot|baiduspider|yandex|sogou|exabot|facebookexternalhit|facebot|twitterbot|rogerbot|linkedinbot|embedly|quora|pinterest|slackbot|whatsapp|telegrambot|applebot|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|headlesschrome|lighthouse)/i', $userAgent);
+        return (bool) preg_match(
+            '/(\bbot\b|googlebot|google-inspectiontool|google-extended|adsbot|mediapartners-google|bingbot|bingpreview|slurp|duckduckbot|duckduckgo|baiduspider|yandex|sogou|exabot|facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher|facebookcatalog|twitterbot|rogerbot|linkedinbot|embedly|quora|pinterest|slackbot|discordbot|whatsapp|telegrambot|applebot|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|dataforseo|barkrowler|gptbot|chatgpt-user|oai-searchbot|claudebot|claude-web|anthropic-ai|perplexitybot|ccbot|amazonbot|cohere-ai|diffbot|omgili|crawler|spider|scraper|headless|phantomjs|selenium|puppeteer|playwright|lighthouse|pagespeed|gtmetrix|uptimerobot|pingdom|statuscake|hetrixtools|betteruptime|site24x7|curl\/|wget\/|python-requests|python-urllib|httpx|aiohttp|go-http-client|axios\/|node-fetch|undici|guzzlehttp|okhttp|java\/|apache-httpclient|libwww-perl|postmanruntime|insomnia|zgrab|censys|shodan|masscan|nmap|nikto|sqlmap|nuclei|wpscan|acunetix|w3c_validator|feedfetcher)/i',
+            $ua
+        );
     }
 
     /**
@@ -131,7 +136,7 @@ class AnalyticsService
      */
     public function touchSession(Request $request, ?string $stage = null): ?AnalyticsSession
     {
-        if ($this->isBot($request->userAgent()) || ! $request->hasSession()) {
+        if ((Auth::check() && Auth::user()?->is_admin) || $this->isBot($request->userAgent()) || ! $request->hasSession()) {
             return null;
         }
 
@@ -146,8 +151,24 @@ class AnalyticsService
             $utmSource = $request->query('utm_source');
             $detectedSource = $this->detectTrafficSource($referrer, $utmSource, (string) $request->getHost());
             $path = '/'.ltrim($request->path(), '/');
+            $ipAddress = trim((string) $request->ip());
+            $userAgent = Str::limit((string) $request->userAgent(), 500, '');
 
             $session = AnalyticsSession::where('session_id', $sessionId)->first();
+
+            // Deduplicate cookie-less / reset sessions from the same IP + User-Agent within 60 minutes
+            if (! $session && $ipAddress !== '' && $userAgent !== '') {
+                $session = AnalyticsSession::where('ip_address', $ipAddress)
+                    ->where('user_agent', $userAgent)
+                    ->where('last_activity_at', '>=', now()->subMinutes(60))
+                    ->orderByDesc('last_activity_at')
+                    ->first();
+
+                if ($session) {
+                    $request->session()->put('_analytics_sid', $session->session_id);
+                }
+            }
+
             $authCustomer = (Auth::check() && ! Auth::user()->is_admin) ? Auth::user() : null;
             $savedPhone = trim((string) $request->session()->get('customer_phone', ''));
             $resolvedPhone = $savedPhone !== '' ? $savedPhone : ($authCustomer?->phone ?: null);
@@ -166,8 +187,8 @@ class AnalyticsService
                     'utm_medium' => $request->query('utm_medium') ? Str::limit((string) $request->query('utm_medium'), 120, '') : null,
                     'utm_campaign' => $request->query('utm_campaign') ? Str::limit((string) $request->query('utm_campaign'), 120, '') : null,
                     'device_type' => $this->detectDeviceType($request->userAgent()),
-                    'ip_address' => $request->ip(),
-                    'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),
+                    'ip_address' => $ipAddress ?: null,
+                    'user_agent' => $userAgent,
                     'highest_stage' => $stage ?: 'visit',
                     'last_page_url' => Str::limit($path, 500, ''),
                     'last_activity_at' => now(),
@@ -522,7 +543,9 @@ class AnalyticsService
             $sessionQuery->where('last_activity_at', '>=', $since);
         }
 
-        $sessions = (clone $sessionQuery)->get();
+        $rawSessions = (clone $sessionQuery)->get();
+        [$sessions, $excludedSessionIds] = $this->filterCleanSessions($rawSessions);
+        $filteredNoiseCount = count($excludedSessionIds);
 
         $totalVisitors = $sessions->count();
         $productViewers = $sessions->filter(fn (AnalyticsSession $s): bool => (self::STAGE_ORDER[$s->highest_stage] ?? 1) >= 2)->count();
@@ -582,6 +605,11 @@ class AnalyticsService
         $eventBase = AnalyticsEvent::query();
         if ($since) {
             $eventBase->where('created_at', '>=', $since);
+        }
+        if (! empty($excludedSessionIds)) {
+            foreach (array_chunk($excludedSessionIds, 400) as $chunk) {
+                $eventBase->whereNotIn('session_id', $chunk);
+            }
         }
 
         $totalPageViews = (clone $eventBase)->where('event_type', 'page_view')->count();
@@ -670,6 +698,7 @@ class AnalyticsService
             'abandoned_checkout_sessions' => $abandonedCheckoutSessions->take(20),
             'abandoned_cart_sessions' => $abandonedCartSessions->take(20),
             'daily_series' => $dailySeries,
+            'filtered_noise_count' => $filteredNoiseCount,
             'seo_status' => [
                 'active_products' => $activeProducts,
                 'products_with_seo' => $productsWithSeo,
@@ -685,6 +714,107 @@ class AnalyticsService
     }
 
     /**
+     * Filter out bot/crawler sessions and collapse duplicate cookie-less sessions from the same IP+UA within 60-minute windows.
+     *
+     * @param  Collection<int, AnalyticsSession>  $rawSessions
+     * @return array{0: Collection<int, AnalyticsSession>, 1: array<int, string>}
+     */
+    protected function filterCleanSessions(Collection $rawSessions): array
+    {
+        $excludedIds = [];
+        $humanSessions = collect();
+
+        foreach ($rawSessions as $session) {
+            if ($this->isBot($session->user_agent)) {
+                $excludedIds[] = $session->session_id;
+
+                continue;
+            }
+            $humanSessions->push($session);
+        }
+
+        // Prioritize sessions with higher funnel progress / customer contact details so deduplication always keeps the richest session
+        $sorted = $humanSessions->sortByDesc(function (AnalyticsSession $s): array {
+            return [
+                $s->purchased_at !== null ? 1 : 0,
+                $s->reached_checkout_at !== null ? 1 : 0,
+                self::STAGE_ORDER[$s->highest_stage] ?? 1,
+                ! empty($s->customer_phone) ? 1 : 0,
+                ($s->last_activity_at ?? $s->created_at)?->timestamp ?? 0,
+            ];
+        })->values();
+
+        $seenFingerprints = [];
+        $clean = collect();
+
+        foreach ($sorted as $session) {
+            // Never collapse completed purchases or checkout sessions
+            if ($session->purchased_at !== null || $session->reached_checkout_at !== null) {
+                $clean->push($session);
+
+                continue;
+            }
+
+            $ip = trim((string) $session->ip_address);
+            $ua = trim((string) $session->user_agent);
+
+            if ($ip !== '' && $ua !== '') {
+                $ts = ($session->last_activity_at ?? $session->created_at)?->timestamp ?? 0;
+                $hourBucket = intdiv($ts, 3600);
+                $fingerprint = md5($ip.'|'.$ua.'|'.$hourBucket);
+
+                if (isset($seenFingerprints[$fingerprint])) {
+                    $excludedIds[] = $session->session_id;
+
+                    continue;
+                }
+
+                $seenFingerprints[$fingerprint] = true;
+            }
+
+            $clean->push($session);
+        }
+
+        return [$clean, array_values(array_unique($excludedIds))];
+    }
+
+    /**
+     * Permanently purge historical bot and duplicate cookie-less sessions (and their events) from the database.
+     *
+     * @return array{bots_removed: int, duplicates_removed: int, total_removed: int}
+     */
+    public function purgeBotAndDuplicateSessions(): array
+    {
+        $allSessions = AnalyticsSession::orderByDesc('last_activity_at')->get();
+        $botSessionIds = [];
+        $humanSessions = collect();
+
+        foreach ($allSessions as $session) {
+            if ($this->isBot($session->user_agent)) {
+                $botSessionIds[] = $session->session_id;
+
+                continue;
+            }
+            $humanSessions->push($session);
+        }
+
+        [, $duplicateIds] = $this->filterCleanSessions($humanSessions);
+
+        $allToRemove = array_values(array_unique(array_merge($botSessionIds, $duplicateIds)));
+
+        foreach (array_chunk($allToRemove, 300) as $chunk) {
+            AnalyticsEvent::whereIn('session_id', $chunk)->delete();
+            AnalyticsSession::whereIn('session_id', $chunk)->delete();
+        }
+
+        return [
+            'bots_removed' => count($botSessionIds),
+            'duplicates_removed' => count($duplicateIds),
+            'total_removed' => count($allToRemove),
+        ];
+    }
+
+    /**
      * Build day-by-day series for interactive dashboard charts (visitors, Google traffic, orders, revenue, abandoned checkouts).
      *
      * @return array{labels: array<int, string>, visitors: array<int, int>, google_visitors: array<int, int>, orders: array<int, int>, revenue: array<int, float>, abandoned: array<int, int>}
@@ -693,7 +823,8 @@ class AnalyticsService
     {
         $startDate = Carbon::today()->subDays(max(1, $chartDays) - 1);
 
-        $sessions = AnalyticsSession::where('last_activity_at', '>=', $startDate)->get();
+        $rawSessions = AnalyticsSession::where('last_activity_at', '>=', $startDate)->get();
+        [$sessions] = $this->filterCleanSessions($rawSessions);
         $orders = Order::where('created_at', '>=', $startDate)
             ->where('order_status', '!=', 'cancelled')
             ->get();

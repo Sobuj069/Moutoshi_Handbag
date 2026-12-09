@@ -7,6 +7,7 @@ use App\Models\AnalyticsSession;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\AnalyticsService;
 use Database\Seeders\PatcheeDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -252,5 +253,140 @@ class StoreAnalyticsTest extends TestCase
 
         $secondOrder = Order::where('customer_name', 'Farhana Changed')->latest('id')->firstOrFail();
         $this->assertSame('01899887766', $secondOrder->customer_phone);
+    }
+
+    public function test_bots_admin_visits_prefetch_and_cookieless_duplicates_do_not_inflate_visitors(): void
+    {
+        // 1. Bots and empty User-Agent must be ignored
+        $botAgents = [
+            '',
+            'curl/8.4.0',
+            'Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.0; +https://openai.com/gptbot)',
+            'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+            'Mozilla/5.0 (Linux; Android 11) Chrome-Lighthouse PageSpeed',
+        ];
+
+        foreach ($botAgents as $ua) {
+            $this->withHeaders(['User-Agent' => $ua])
+                ->get('/')
+                ->assertStatus(200);
+        }
+
+        // 2. Browser speculative prefetch must be ignored
+        $this->withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/125.0.0.0',
+            'Sec-Purpose' => 'prefetch',
+        ])->get('/')->assertStatus(200);
+
+        // 3. Logged-in Admin checking storefront must NOT be counted as a visitor
+        $this->flushHeaders();
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)
+            ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/125.0.0.0'])
+            ->get('/')
+            ->assertStatus(200);
+
+        $this->assertSame(0, AnalyticsSession::count());
+
+        // 4. Same human IP + User-Agent visiting twice with completely separate sessions (cookie-less / reset) deduplicates into 1 visitor
+        auth()->logout();
+        $this->flushHeaders();
+        $humanUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+
+        $this->withServerVariables(['REMOTE_ADDR' => '103.191.240.55'])
+            ->withHeaders(['User-Agent' => $humanUa])
+            ->get('/')
+            ->assertStatus(200);
+
+        $this->flushSession();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '103.191.240.55'])
+            ->withHeaders(['User-Agent' => $humanUa])
+            ->get('/collections')
+            ->assertStatus(200);
+
+        $this->assertSame(1, AnalyticsSession::count());
+    }
+
+    public function test_historical_bots_and_duplicates_are_filtered_and_can_be_purged_from_admin(): void
+    {
+        // Seed 1 real visitor, 2 historical bot sessions, and 1 duplicate cookie-less session
+        AnalyticsSession::create([
+            'session_id' => 'real-human-1',
+            'traffic_source' => 'Facebook',
+            'device_type' => 'mobile',
+            'ip_address' => '103.10.10.1',
+            'user_agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+            'highest_stage' => 'product_view',
+            'last_activity_at' => now(),
+        ]);
+        AnalyticsSession::create([
+            'session_id' => 'dup-human-1',
+            'traffic_source' => 'Direct',
+            'device_type' => 'mobile',
+            'ip_address' => '103.10.10.1',
+            'user_agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+            'highest_stage' => 'visit',
+            'last_activity_at' => now()->subMinutes(5),
+        ]);
+        AnalyticsSession::create([
+            'session_id' => 'bot-gpt-1',
+            'traffic_source' => 'Direct',
+            'device_type' => 'desktop',
+            'ip_address' => '40.77.167.1',
+            'user_agent' => 'GPTBot/1.0',
+            'highest_stage' => 'visit',
+            'last_activity_at' => now(),
+        ]);
+        AnalyticsSession::create([
+            'session_id' => 'bot-empty-ua',
+            'traffic_source' => 'Direct',
+            'device_type' => 'desktop',
+            'ip_address' => '40.77.167.2',
+            'user_agent' => '',
+            'highest_stage' => 'visit',
+            'last_activity_at' => now(),
+        ]);
+
+        $report = app(AnalyticsService::class)->getReport(7);
+        $this->assertSame(1, $report['funnel']['visitors']);
+        $this->assertSame(3, $report['filtered_noise_count']);
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)
+            ->post('/admin/analytics/cleanup')
+            ->assertRedirect();
+
+        $this->assertSame(1, AnalyticsSession::count());
+        $this->assertDatabaseHas('analytics_sessions', ['session_id' => 'real-human-1']);
+    }
+
+    public function test_redesigned_full_width_admin_table_pages_render_cleanly(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/categories')
+            ->assertStatus(200)
+            ->assertSee('Add Category')
+            ->assertSee('categoriesManager()', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/coupons')
+            ->assertStatus(200)
+            ->assertSee('New Coupon')
+            ->assertSee('couponsManager()', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/blocklist')
+            ->assertStatus(200)
+            ->assertSee('Block Phone / IP')
+            ->assertSee('blocklistManager()', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/banners')
+            ->assertStatus(200)
+            ->assertSee('Add Slide')
+            ->assertSee('bannersManager()', false);
     }
 }

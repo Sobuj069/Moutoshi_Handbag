@@ -28,15 +28,34 @@
                 @endforeach
             </div>
 
-            <div class="flex items-center gap-3 text-xs font-bold uppercase">
+            <div class="flex items-center gap-3 flex-wrap text-xs font-semibold">
+                @if(($report['filtered_noise_count'] ?? 0) > 0)
+                    <form action="{{ route('admin.analytics.cleanup') }}" method="POST"
+                          onsubmit="return confirm('Permanently delete {{ $report['filtered_noise_count'] }} detected bot & duplicate sessions from the database? Real customer visits and orders will not be touched.');">
+                        @csrf
+                        <button type="submit"
+                                class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+                            Purge {{ $report['filtered_noise_count'] }} Bot / Duplicate Rows
+                        </button>
+                    </form>
+                @else
+                    <form action="{{ route('admin.analytics.cleanup') }}" method="POST">
+                        @csrf
+                        <button type="submit"
+                                class="px-3 py-1.5 bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border border-neutral-200 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap">
+                            Clean Bot &amp; Duplicate Data
+                        </button>
+                    </form>
+                @endif
+                <span class="text-neutral-300 hidden sm:inline">|</span>
                 <a href="{{ route('admin.seo.index') }}" class="text-[#c9a66b] hover:underline">SEO Settings</a>
                 <span class="text-neutral-300">|</span>
                 <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline">
-                    Google Search Console ↗
+                    Search Console ↗
                 </a>
                 <span class="text-neutral-300">|</span>
                 <a href="https://analytics.google.com" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">
-                    GA4 Reports ↗
+                    GA4 ↗
                 </a>
             </div>
         </div>

@@ -212,6 +212,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Traffic, SEO & Conversion Funnel Analytics
     Route::get('/analytics', [AdminAnalyticsController::class, 'index'])->name('analytics.index');
+    Route::post('/analytics/cleanup', [AdminAnalyticsController::class, 'cleanup'])->name('analytics.cleanup');
     Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/sync-storage', [AdminSettingController::class, 'syncStorage'])->name('settings.sync-storage');
     Route::post('/settings/test-pathao', [AdminSettingController::class, 'testPathao'])->name('settings.test-pathao');

@@ -231,6 +231,42 @@
         </div>
     </section>
 
+    <!-- 4B. CUSTOM HOODIE STUDIO SECTION (PERSONALIZE WITH YOUR NAME OR FAVORITE WORD) -->
+    @if(isset($hoodieProducts) && $hoodieProducts->count() > 0)
+        <section id="custom-hoodie-section" class="py-14 sm:py-20 bg-white border-b border-neutral-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+                    <div>
+                        <span class="text-[11px] font-bold tracking-[0.25em] uppercase text-[#85622a] block mb-1">
+                            ✦ NEW DROP • CUSTOMIZE YOUR OWN HOODIE
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold uppercase tracking-[0.14em] text-neutral-900 font-sans">
+                            CUSTOM NAME HOODIE STUDIO
+                        </h2>
+                        <p class="text-xs sm:text-sm text-neutral-600 mt-1.5 max-w-2xl">
+                            নিজের নাম বা প্রিয় শব্দ লিখে সাথে সাথে লাইভ প্রিভিউ দেখুন এবং অর্ডার করুন প্রিমিয়াম ৩৫০ জিএসএম ফ্লিস হুডি।
+                        </p>
+                    </div>
+                    <a href="{{ route('hoodies.studio') }}"
+                       class="text-xs font-bold tracking-[0.18em] uppercase text-neutral-900 hover:text-[#85622a] transition flex items-center gap-1.5 pb-1 border-b-2 border-neutral-900 hover:border-[#85622a] self-start sm:self-auto shrink-0">
+                        <span>OPEN FULL STUDIO</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </a>
+                </div>
+
+                <!-- Live Interactive Hoodie Customizer -->
+                <x-hoodie-customizer :products="$hoodieProducts" :compact="true" instance-id="home_studio" />
+
+                <!-- Quick Hoodie Cards Strip -->
+                <div class="mt-10 grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+                    @foreach($hoodieProducts->take(3) as $hoodieItem)
+                        <x-product-card :product="$hoodieItem" />
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
     <!-- 5. EDITORIAL SPLIT PROMO BANNER (HANDCRAFTED & UTILITY) -->
     <section class="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <h2 class="sr-only">Featured Collections</h2>

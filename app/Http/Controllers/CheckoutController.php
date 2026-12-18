@@ -13,6 +13,7 @@ use App\Services\DynamicMailService;
 use App\Services\MetaConversionsService;
 use App\Services\SmsNotificationService;
 use App\Services\WhatsAppNotificationService;
+use App\Support\CustomHoodieHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -237,6 +238,8 @@ class CheckoutController extends Controller
                 'product_id' => $item['product_id'] ?? null,
                 'product_name' => $item['title'],
                 'variant_name' => $item['variant'] ?? null,
+                'custom_text' => $item['custom_text'] ?? null,
+                'customization_json' => $item['customization'] ?? null,
                 'price' => $item['price'],
                 'quantity' => $item['quantity'],
                 'total' => $item['price'] * $item['quantity'],
@@ -271,7 +274,13 @@ class CheckoutController extends Controller
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'required|integer|min:1',
-            'variant' => 'nullable|string',
+            'variant' => 'nullable|string|max:250',
+            'custom_text' => 'nullable|string|max:40',
+            'custom_size' => 'nullable|string|max:20',
+            'custom_color' => 'nullable|string|max:50',
+            'custom_placement' => 'nullable|string|max:40',
+            'custom_font' => 'nullable|string|max:40',
+            'custom_text_color' => 'nullable|string|max:40',
             'customer_name' => 'required|string|max:100',
             'customer_phone' => ['required', 'regex:/^(?:\+?88|01)?\d{9,11}$/'],
             'customer_email' => 'nullable|email|max:150',
@@ -322,11 +331,23 @@ class CheckoutController extends Controller
             'notes' => $request->notes,
         ]);
 
+        $resolvedCustom = CustomHoodieHelper::resolve($request->only([
+            'variant',
+            'custom_text',
+            'custom_size',
+            'custom_color',
+            'custom_placement',
+            'custom_font',
+            'custom_text_color',
+        ]), $product->variants->first()?->name ?? '');
+
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $product->id,
             'product_name' => $product->title,
-            'variant_name' => $request->variant,
+            'variant_name' => $resolvedCustom['variant'] !== 'Default' ? $resolvedCustom['variant'] : $request->variant,
+            'custom_text' => $resolvedCustom['custom_text'],
+            'customization_json' => $resolvedCustom['customization'],
             'price' => $product->price,
             'quantity' => $quantity,
             'total' => $subtotal,

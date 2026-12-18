@@ -29,7 +29,12 @@
                                         </a>
                                     </h3>
                                     @if(!empty($item['variant']))
-                                        <p class="text-xs text-neutral-500 uppercase mt-0.5">Color: {{ $item['variant'] }}</p>
+                                        <p class="text-xs text-neutral-600 mt-0.5">{{ empty($item['custom_text']) ? 'Option: ' : '' }}{{ $item['variant'] }}</p>
+                                    @endif
+                                    @if(!empty($item['custom_text']))
+                                        <span class="inline-block mt-1 px-2 py-0.5 bg-amber-50 border border-amber-300 text-amber-950 text-[10px] font-bold rounded-xs">
+                                            ✨ Custom Print: "{{ $item['custom_text'] }}"
+                                        </span>
                                     @endif
                                     <div class="text-xs font-bold text-neutral-900 mt-1">
                                         ৳ {{ number_format($item['price'], 0) }}

@@ -139,6 +139,7 @@
                 </h2>
                 <ul class="space-y-2.5 text-xs text-neutral-300 font-light tracking-wide uppercase">
                     <li><a href="{{ route('shop.index', 'tote-bags') }}" class="hover:text-white transition">Canvas Tote Bags</a></li>
+                    <li><a href="{{ route('hoodies.studio') }}" class="text-[#e5c78e] hover:text-white transition font-semibold">Custom Name Hoodies</a></li>
                     <li><a href="{{ route('shop.index', 'shoulder-bags') }}" class="hover:text-white transition">Shoulder Bags</a></li>
                     <li><a href="{{ route('shop.index', 'crossbody-bags') }}" class="hover:text-white transition">Crossbody Bags</a></li>
                     <li><a href="{{ route('page.about') }}" class="hover:text-white transition">Our Story (About Us)</a></li>

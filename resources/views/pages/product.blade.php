@@ -14,6 +14,42 @@
     </nav>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+        @if($product->supports_customization)
+            <div class="mb-10">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+                    <div>
+                        <span class="text-[11px] font-bold tracking-[0.22em] uppercase text-[#85622a] block mb-1">
+                            ✦ PERSONALIZE THIS HOODIE
+                        </span>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold uppercase tracking-wide text-neutral-900 font-sans leading-tight">
+                            {{ $product->title }}
+                        </h1>
+                        @if($product->short_description)
+                            <p class="text-xs sm:text-sm text-neutral-600 font-light mt-1 max-w-3xl">{{ $product->short_description }}</p>
+                        @endif
+                    </div>
+                    <a href="{{ route('hoodies.studio') }}" class="text-xs font-bold uppercase tracking-wider text-neutral-700 hover:text-black underline shrink-0">
+                        Compare All Hoodie Styles →
+                    </a>
+                </div>
+
+                <x-hoodie-customizer :single-product="$product" instance-id="product_studio" />
+
+                <!-- Product Details & Description Accordion -->
+                <div class="mt-8 bg-white border border-neutral-200 p-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-neutral-700 leading-relaxed">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-neutral-900 mb-2">Product Details &amp; Fabric Specs</h2>
+                        <div class="prose prose-sm max-w-none">{!! $product->description ?? $product->short_description !!}</div>
+                    </div>
+                    <div class="space-y-2 border-t md:border-t-0 md:border-l border-neutral-200 pt-4 md:pt-0 md:pl-6">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-neutral-900 mb-2">Shipping, Print &amp; Delivery</h2>
+                        <p>• Custom print turnaround: Printed fresh within 24 hours in Dhaka.</p>
+                        <p>• Inside Dhaka: ৳ 80 (24–48 hrs) | Outside Dhaka: ৳ 130 (48–72 hrs).</p>
+                        <p>• Cash on Delivery available nationwide — inspect parcel upon delivery.</p>
+                    </div>
+                </div>
+            </div>
+        @else
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16" 
              x-data="{
                  activeImage: '{{ $product->primary_image_url }}',
@@ -219,6 +255,7 @@
 
             </div>
         </div>
+        @endif
 
         <!-- Customer Reviews Section -->
         <section id="reviews" class="mt-16 pt-12 border-t border-neutral-200">

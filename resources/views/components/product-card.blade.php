@@ -23,6 +23,11 @@
                     NEW
                 </span>
             @endif
+            @if($product->supports_customization)
+                <span class="bg-amber-100 text-amber-950 border border-amber-300 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 shadow-xs">
+                    ✦ CUSTOM NAME
+                </span>
+            @endif
         </div>
 
         <!-- Product Link with Primary & Secondary Image -->
@@ -48,18 +53,25 @@
 
         <!-- Quick Action Overlay on Hover -->
         <div class="absolute inset-x-3 bottom-3 z-20 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0">
-            <button type="button"
-                    @click="$store.cart.addToCart({{ $product->id }}, 1, '{{ $product->variants->first()?->name ?? 'Default' }}')"
-                    class="flex-1 bg-[#1c1c1c] text-white text-[10px] font-bold uppercase tracking-[0.18em] py-2.5 px-3 hover:bg-black transition text-center shadow-md cursor-pointer">
-                ADD TO BAG
-            </button>
-            <button type="button"
-                    @click="$store.cart.openBuyNow({{ json_encode($product) }})"
-                    title="Quick Order COD"
-                    aria-label="Quick Order {{ $product->title }}"
-                    class="bg-[#85622a] text-white p-2.5 hover:bg-[#6e5022] transition shadow-md cursor-pointer">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-            </button>
+            @if($product->supports_customization)
+                <a href="{{ route('product.show', $product->slug) }}"
+                   class="flex-1 bg-[#1c1c1c] text-[#e5c78e] text-[10px] font-bold uppercase tracking-[0.16em] py-2.5 px-3 hover:bg-black transition text-center shadow-md">
+                    ✦ CUSTOMIZE &amp; ORDER
+                </a>
+            @else
+                <button type="button"
+                        @click="$store.cart.addToCart({{ $product->id }}, 1, '{{ $product->variants->first()?->name ?? 'Default' }}')"
+                        class="flex-1 bg-[#1c1c1c] text-white text-[10px] font-bold uppercase tracking-[0.18em] py-2.5 px-3 hover:bg-black transition text-center shadow-md cursor-pointer">
+                    ADD TO BAG
+                </button>
+                <button type="button"
+                        @click="$store.cart.openBuyNow({{ json_encode($product) }})"
+                        title="Quick Order COD"
+                        aria-label="Quick Order {{ $product->title }}"
+                        class="bg-[#85622a] text-white p-2.5 hover:bg-[#6e5022] transition shadow-md cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </button>
+            @endif
         </div>
     </div>
 

@@ -220,7 +220,12 @@
                                     <div class="flex-1 min-w-0">
                                         <h4 class="text-xs font-semibold uppercase text-neutral-900 truncate">{{ $item['title'] ?? $item['name'] ?? 'Product' }}</h4>
                                         @if(!empty($item['variant']))
-                                            <p class="text-[11px] text-neutral-500 uppercase">{{ $item['variant'] }}</p>
+                                            <p class="text-[11px] text-neutral-600 leading-snug">{{ $item['variant'] }}</p>
+                                        @endif
+                                        @if(!empty($item['custom_text']))
+                                            <span class="inline-block mt-1 px-2 py-0.5 bg-amber-50 border border-amber-300 text-amber-950 text-[10px] font-bold rounded-xs">
+                                                ✨ Custom Print: "{{ $item['custom_text'] }}"
+                                            </span>
                                         @endif
                                     </div>
                                     <span class="text-xs font-bold text-neutral-900 shrink-0">

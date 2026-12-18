@@ -65,6 +65,11 @@
                     Duffles
                     <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#c9a66b] transition-all duration-300 group-hover:w-full"></span>
                 </a>
+                <a href="{{ route('hoodies.studio') }}" class="py-2 text-neutral-900 font-bold hover:text-[#85622a] transition-colors relative group inline-flex items-center gap-1">
+                    <span>Custom Hoodies</span>
+                    <span class="px-1.5 py-0.5 text-[9px] bg-[#1c1c1c] text-[#e5c78e] font-extrabold leading-none rounded-xs">NEW</span>
+                    <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#c9a66b] transition-all duration-300 group-hover:w-full"></span>
+                </a>
                 <a href="{{ route('shop.index', 'all') }}" class="py-2 text-[#85622a] font-semibold hover:text-black transition-colors relative group">
                     Sale 75% Off
                     <span class="absolute bottom-0 left-0 w-0 h-[2px] bg-black transition-all duration-300 group-hover:w-full"></span>
@@ -164,6 +169,10 @@
                     <a href="{{ route('shop.index', 'backpacks') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Backpacks</a>
                     <a href="{{ route('shop.index', 'wallets-card-holders') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Wallets & Clutches</a>
                     <a href="{{ route('shop.index', 'duffle-bags') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 hover:text-[#c9a66b]">Duffle Bags</a>
+                    <a href="{{ route('hoodies.studio') }}" @click="mobileMenuOpen = false" class="py-2 border-b border-neutral-100 text-neutral-900 font-extrabold flex items-center justify-between hover:text-[#85622a]">
+                        <span>✦ Custom Hoodies</span>
+                        <span class="px-1.5 py-0.5 text-[9px] bg-[#1c1c1c] text-[#e5c78e] rounded-xs">DESIGN</span>
+                    </a>
                     <a href="{{ route('shop.index', 'all') }}" @click="mobileMenuOpen = false" class="py-2 text-[#85622a] font-bold">Clearance Sale 75% Off</a>
                 </div>
             </div>

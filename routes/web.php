@@ -17,6 +17,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerAuthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\HoodieController;
 use App\Http\Controllers\InvoiceImageController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
@@ -41,6 +42,8 @@ Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robot
 Route::get('/invoice/{orderNumber}/{signature}.png', [InvoiceImageController::class, 'show'])->name('invoice.image');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/custom-hoodies', [HoodieController::class, 'index'])->name('hoodies.studio');
+Route::get('/hoodies', [HoodieController::class, 'index'])->name('hoodies.index');
 
 // Catalog & Collections (covers all category handles)
 Route::get('/collections/{categorySlug?}', [ShopController::class, 'index'])->name('shop.index');

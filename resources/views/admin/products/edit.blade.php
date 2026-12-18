@@ -329,7 +329,7 @@
                 <!-- Section & Badge Cards -->
                 <div class="md:col-span-2 pt-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-2">Sections & Badges (সেকশন ও ব্যাজ নির্বাচন করুন)</label>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                         <label class="flex items-center gap-3 p-3.5 border border-neutral-300 rounded-xs cursor-pointer hover:border-black transition bg-neutral-50/50">
                             <input type="checkbox" name="is_featured" value="1" {{ $product->is_featured ? 'checked' : '' }} class="w-4 h-4 rounded-xs text-black focus:ring-0">
                             <div>
@@ -359,6 +359,14 @@
                             <div>
                                 <span class="block text-xs font-bold text-neutral-900 uppercase">✅ ACTIVE FOR SALE</span>
                                 <span class="block text-[10px] text-neutral-500">Publish in store</span>
+                            </div>
+                        </label>
+
+                        <label class="flex items-center gap-3 p-3.5 border border-amber-300 rounded-xs cursor-pointer hover:border-amber-600 transition bg-amber-50/60">
+                            <input type="checkbox" name="is_customizable" value="1" {{ $product->is_customizable ? 'checked' : '' }} class="w-4 h-4 rounded-xs text-black focus:ring-0">
+                            <div>
+                                <span class="block text-xs font-bold text-amber-950 uppercase">🎨 CUSTOM PRINT</span>
+                                <span class="block text-[10px] text-amber-800">Allow custom name/word</span>
                             </div>
                         </label>
                     </div>

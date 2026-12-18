@@ -15,6 +15,8 @@ class OrderItem extends Model
         'product_id',
         'product_name',
         'variant_name',
+        'custom_text',
+        'customization_json',
         'price',
         'quantity',
         'total',
@@ -25,6 +27,7 @@ class OrderItem extends Model
         'price' => 'decimal:2',
         'total' => 'decimal:2',
         'quantity' => 'integer',
+        'customization_json' => 'array',
     ];
 
     public function order(): BelongsTo
@@ -61,13 +64,14 @@ class OrderItem extends Model
             if (str_starts_with($raw, 'assets/') || str_starts_with($raw, 'images/') || str_starts_with($raw, 'uploads/')) {
                 return asset($raw);
             }
-            if (file_exists(public_path('uploads/' . $raw))) {
-                return asset('uploads/' . $raw);
+            if (file_exists(public_path('uploads/'.$raw))) {
+                return asset('uploads/'.$raw);
             }
             if (str_starts_with($raw, 'storage/')) {
                 return asset($raw);
             }
-            return asset('storage/' . ltrim($raw, '/'));
+
+            return asset('storage/'.ltrim($raw, '/'));
         }
 
         return asset('assets/images/logo.png');

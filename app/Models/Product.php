@@ -29,6 +29,7 @@ class Product extends Model
         'is_featured',
         'is_sale',
         'is_new',
+        'is_customizable',
         'is_active',
         'meta_title',
         'meta_description',
@@ -57,6 +58,7 @@ class Product extends Model
         'is_featured' => 'boolean',
         'is_sale' => 'boolean',
         'is_new' => 'boolean',
+        'is_customizable' => 'boolean',
         'is_active' => 'boolean',
     ];
 
@@ -99,6 +101,17 @@ class Product extends Model
     public function getNameAttribute(): string
     {
         return $this->title ?? '';
+    }
+
+    public function getSupportsCustomizationAttribute(): bool
+    {
+        if ((bool) $this->is_customizable) {
+            return true;
+        }
+
+        $catSlug = strtolower((string) ($this->category?->slug ?? ''));
+
+        return str_contains($catSlug, 'hoodie');
     }
 
     public function getResolvedBarcodeAttribute(): string

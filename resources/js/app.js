@@ -142,7 +142,10 @@ Alpine.store('cart', {
                     pending.productId,
                     pending.quantity,
                     pending.variant,
-                    { redirectToCheckout: pending.redirectToCheckout }
+                    {
+                        redirectToCheckout: pending.redirectToCheckout,
+                        customization: pending.customization || null,
+                    }
                 );
             }
         } catch (err) {
@@ -158,6 +161,7 @@ Alpine.store('cart', {
                 quantity,
                 variant,
                 redirectToCheckout: Boolean(options.redirectToCheckout),
+                customization: options.customization || null,
             };
             this.phoneInput = '';
             this.phoneError = '';
@@ -171,6 +175,20 @@ Alpine.store('cart', {
     async performAddToCart(productId, quantity = 1, variant = '', options = {}) {
         try {
             const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            const custom = options.customization || {};
+            const payload = {
+                product_id: productId,
+                quantity: quantity,
+                variant: variant,
+                customer_phone: this.customerPhone || null,
+            };
+            if (custom.custom_text) payload.custom_text = custom.custom_text;
+            if (custom.custom_size) payload.custom_size = custom.custom_size;
+            if (custom.custom_color) payload.custom_color = custom.custom_color;
+            if (custom.custom_placement) payload.custom_placement = custom.custom_placement;
+            if (custom.custom_font) payload.custom_font = custom.custom_font;
+            if (custom.custom_text_color) payload.custom_text_color = custom.custom_text_color;
+
             const res = await fetch('/cart/add', {
                 method: 'POST',
                 headers: {
@@ -178,12 +196,7 @@ Alpine.store('cart', {
                     'X-CSRF-TOKEN': token,
                     'Accept': 'application/json',
                 },
-                body: JSON.stringify({
-                    product_id: productId,
-                    quantity: quantity,
-                    variant: variant,
-                    customer_phone: this.customerPhone || null,
-                })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (data.success) {
@@ -243,12 +256,15 @@ Alpine.store('cart', {
         await this.updateQuantity(cartKey, 0);
     },
 
-    openBuyNow(product, selectedVariant = '') {
+    openBuyNow(product, selectedVariant = '', customization = null) {
         this.buyNowProduct = {
             ...product,
-            selectedVariant: selectedVariant || (product.variants?.[0]?.name || '')
+            selectedVariant: selectedVariant || (product.variants?.[0]?.name || ''),
+            customization: customization || null,
+            initialQty: Number(product.quantity || 1),
         };
         this.buyNowModalOpen = true;
+        window.dispatchEvent(new CustomEvent('moutoshi:buynow-opened', { detail: { qty: this.buyNowProduct.initialQty } }));
 
         try {
             const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');

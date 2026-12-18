@@ -40,6 +40,20 @@ class HomeController extends Controller
             ->take(8)
             ->get();
 
+        // Custom Hoodies for Homepage Customizer Section
+        $hoodieCategory = Category::where('slug', 'hoodies')->first();
+        $hoodieProducts = Product::where('is_active', true)
+            ->where(function ($q) use ($hoodieCategory) {
+                $q->where('is_customizable', true);
+                if ($hoodieCategory) {
+                    $q->orWhere('category_id', $hoodieCategory->id);
+                }
+            })
+            ->with(['variants', 'images', 'category'])
+            ->orderBy('id')
+            ->take(6)
+            ->get();
+
         $announcements = [
             Setting::get('announcement_1', 'No Tricks, Just BOO-tiful Deals 👻 | Up to 75% Off'),
             Setting::get('announcement_2', 'Free Delivery on prepaid orders over ৳2,500'),
@@ -57,6 +71,7 @@ class HomeController extends Controller
             'justLanded',
             'featuredProducts',
             'saleProducts',
+            'hoodieProducts',
             'announcements',
             'seo'
         ));

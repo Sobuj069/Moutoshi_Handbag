@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
 use App\Services\MetaConversionsService;
+use App\Support\CustomHoodieHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -100,8 +101,14 @@ class CartController extends Controller
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
-            'variant' => 'nullable|string',
+            'variant' => 'nullable|string|max:250',
             'customer_phone' => 'nullable|string|max:30',
+            'custom_text' => 'nullable|string|max:40',
+            'custom_size' => 'nullable|string|max:20',
+            'custom_color' => 'nullable|string|max:50',
+            'custom_placement' => 'nullable|string|max:40',
+            'custom_font' => 'nullable|string|max:40',
+            'custom_text_color' => 'nullable|string|max:40',
         ]);
 
         if ($request->filled('customer_phone')) {
@@ -114,10 +121,23 @@ class CartController extends Controller
 
         $product = Product::findOrFail($request->product_id);
         $quantity = (int) ($request->quantity ?? 1);
-        $variant = $request->variant ?? ($product->variants->first()?->name ?? 'Default');
+        $fallbackVariant = $product->variants->first()?->name ?? 'Default';
+        $resolved = CustomHoodieHelper::resolve($request->only([
+            'variant',
+            'custom_text',
+            'custom_size',
+            'custom_color',
+            'custom_placement',
+            'custom_font',
+            'custom_text_color',
+        ]), $fallbackVariant);
+
+        $variant = $resolved['variant'];
+        $customText = $resolved['custom_text'];
+        $customization = $resolved['customization'];
 
         $cart = session()->get('cart', []);
-        $cartKey = $product->id.'_'.md5($variant);
+        $cartKey = $product->id.'_'.md5($variant.'|'.json_encode($customization));
 
         if (isset($cart[$cartKey])) {
             $cart[$cartKey]['quantity'] += $quantity;
@@ -131,6 +151,8 @@ class CartController extends Controller
                 'compare_at_price' => (float) $product->compare_at_price,
                 'image' => $product->primary_image_url,
                 'variant' => $variant,
+                'custom_text' => $customText,
+                'customization' => $customization,
                 'quantity' => $quantity,
             ];
         }

@@ -97,7 +97,10 @@
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                     </button>
                                 </div>
-                                <p class="text-[11px] text-neutral-500 mt-1 uppercase" x-show="item.variant" x-text="'Color: ' + item.variant"></p>
+                                <p class="text-[11px] text-neutral-500 mt-1 leading-snug" x-show="item.variant" x-text="(item.custom_text ? '' : 'Option: ') + item.variant"></p>
+                                <span x-show="item.custom_text"
+                                      class="inline-block mt-1 px-2 py-0.5 bg-amber-50 border border-amber-300 text-amber-950 text-[10px] font-bold rounded-xs"
+                                      x-text="'✨ Custom: &quot;' + item.custom_text + '&quot;'"></span>
                                 <div class="mt-1 flex items-center gap-2">
                                     <span class="text-xs font-bold text-neutral-900">৳ <span x-text="item.price.toLocaleString()"></span></span>
                                     <span class="text-[10px] text-neutral-400 line-through" x-show="item.compare_at_price > item.price" x-text="'৳ ' + item.compare_at_price.toLocaleString()"></span>

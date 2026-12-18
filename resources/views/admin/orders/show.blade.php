@@ -149,7 +149,27 @@
                                     <div class="min-w-0">
                                         <h4 class="font-bold text-neutral-900 uppercase">{{ $item->product_name }}</h4>
                                         @if($item->variant_name)
-                                            <p class="text-[11px] text-neutral-500 uppercase">Variant: {{ $item->variant_name }}</p>
+                                            <p class="text-[11px] text-neutral-600">{{ $item->variant_name }}</p>
+                                        @endif
+                                        @if($item->custom_text)
+                                            <div class="mt-1.5 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-300 text-amber-950 rounded-xs text-[11px] font-bold">
+                                                <span>🎨 CUSTOM PRINT:</span>
+                                                <span class="px-1.5 py-0.5 bg-amber-200/80 text-neutral-950 rounded-xs">"{{ $item->custom_text }}"</span>
+                                                @if(is_array($item->customization_json))
+                                                    @if(!empty($item->customization_json['size']))
+                                                        <span class="text-[10px] font-semibold">Size {{ $item->customization_json['size'] }}</span>
+                                                    @endif
+                                                    @if(!empty($item->customization_json['placement']))
+                                                        <span class="text-[10px] font-semibold">• {{ $item->customization_json['placement'] }}</span>
+                                                    @endif
+                                                    @if(!empty($item->customization_json['text_color']))
+                                                        <span class="text-[10px] font-semibold">• {{ $item->customization_json['text_color'] }}</span>
+                                                    @endif
+                                                    @if(!empty($item->customization_json['font']))
+                                                        <span class="text-[10px] font-semibold">• {{ $item->customization_json['font'] }}</span>
+                                                    @endif
+                                                @endif
+                                            </div>
                                         @endif
                                         <p class="text-neutral-500 mt-1">
                                             Qty: {{ $item->quantity }} × ৳ {{ number_format($item->price, 0) }}

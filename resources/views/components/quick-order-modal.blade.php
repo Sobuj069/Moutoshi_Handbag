@@ -42,11 +42,15 @@
                     <img :src="$store.cart.buyNowProduct.primary_image || $store.cart.buyNowProduct.image" 
                          :alt="$store.cart.buyNowProduct.title" 
                          class="w-16 h-16 object-cover border border-neutral-200">
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-0">
                         <h4 class="text-xs font-bold text-neutral-900 uppercase" x-text="$store.cart.buyNowProduct.title"></h4>
-                        <p class="text-[11px] text-neutral-500" x-show="$store.cart.buyNowProduct.selectedVariant" x-text="'Color: ' + $store.cart.buyNowProduct.selectedVariant"></p>
+                        <p class="text-[11px] text-neutral-600 mt-0.5 leading-snug" x-show="$store.cart.buyNowProduct.selectedVariant" x-text="$store.cart.buyNowProduct.selectedVariant"></p>
+                        <template x-if="$store.cart.buyNowProduct.customization && $store.cart.buyNowProduct.customization.custom_text">
+                            <span class="inline-block mt-1 px-2 py-0.5 bg-amber-100 border border-amber-300 text-amber-950 text-[10px] font-bold rounded-xs"
+                                  x-text="'✨ Print: &quot;' + $store.cart.buyNowProduct.customization.custom_text + '&quot;'"></span>
+                        </template>
                         <div class="text-xs font-extrabold text-neutral-900 mt-1">
-                            ৳ <span x-text="$store.cart.buyNowProduct.price.toLocaleString()"></span>
+                            ৳ <span x-text="Number($store.cart.buyNowProduct.price || 0).toLocaleString()"></span>
                         </div>
                     </div>
                 </div>
@@ -59,6 +63,12 @@
                     <div>
                         <input type="hidden" name="product_id" :value="$store.cart.buyNowProduct.id">
                         <input type="hidden" name="variant" :value="$store.cart.buyNowProduct.selectedVariant || ''">
+                        <input type="hidden" name="custom_text" :value="$store.cart.buyNowProduct.customization?.custom_text || ''">
+                        <input type="hidden" name="custom_size" :value="$store.cart.buyNowProduct.customization?.custom_size || ''">
+                        <input type="hidden" name="custom_color" :value="$store.cart.buyNowProduct.customization?.custom_color || ''">
+                        <input type="hidden" name="custom_placement" :value="$store.cart.buyNowProduct.customization?.custom_placement || ''">
+                        <input type="hidden" name="custom_font" :value="$store.cart.buyNowProduct.customization?.custom_font || ''">
+                        <input type="hidden" name="custom_text_color" :value="$store.cart.buyNowProduct.customization?.custom_text_color || ''">
                     </div>
                 </template>
 
@@ -197,6 +207,9 @@
                         this.quickPhone = e.detail.phone;
                         this.hasSavedQuickPhone = true;
                     }
+                });
+                window.addEventListener('moutoshi:buynow-opened', (e) => {
+                    this.qty = Math.max(1, Number(e.detail?.qty || 1));
                 });
             },
             onDivisionChange() {
